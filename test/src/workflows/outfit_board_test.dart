@@ -48,7 +48,13 @@ void main() {
     );
 
     expect(find.byType(OutfitBoard), findsOneWidget);
-    expect(find.byType(ColoredBox), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(OutfitBoard),
+        matching: find.byType(ColoredBox),
+      ),
+      findsOneWidget,
+    );
     expect(paths, ['/tmp/original.png']);
   });
 }

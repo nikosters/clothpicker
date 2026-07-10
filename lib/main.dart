@@ -566,14 +566,23 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               imagePathCutout: item.imagePathCutout,
               thumbnailPath: item.thumbnailPath,
               primaryColors: classification.colors,
-              secondaryColors: const [],
+              secondaryColors: ref
+                  .read(wardrobeRepositoryProvider)
+                  .decodeListField(item.secondaryColors),
               styleTags: classification.tags,
               seasonTags: classification.season,
-              occasionTags: const [],
-              materials: [
-                if (classification.material != null) classification.material!,
-              ],
+              occasionTags: ref
+                  .read(wardrobeRepositoryProvider)
+                  .decodeListField(item.occasionTags),
+              warmthLevel: item.warmthLevel,
+              materials: classification.material == null
+                  ? ref
+                        .read(wardrobeRepositoryProvider)
+                        .decodeListField(item.materials)
+                  : [classification.material!],
               formality: classification.formality,
+              fit: item.fit,
+              pattern: item.pattern,
               classificationStatus: 'classified',
             ),
           );
@@ -684,7 +693,10 @@ class OutfitBuilderScreen extends ConsumerStatefulWidget {
 
 class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   final _noteController = TextEditingController();
-  final _selected = <String>{};
+  final _selectedStyles = <String>{};
+  final _selectedOccasions = <String>{};
+  final _selectedSeasons = <String>{};
+  final _selectedColorMoods = <String>{};
   List<OutfitSuggestion> _suggestions = const [];
   bool _loading = false;
 
@@ -710,26 +722,26 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
               'casual',
               'quiet luxury',
             ],
-            selected: _selected,
-            onChanged: _toggle,
+            selected: _selectedStyles,
+            onChanged: (value) => _toggle(_selectedStyles, value),
           ),
           _ChipGroup(
             label: 'Occasion',
             values: const ['office', 'date', 'travel', 'weekend', 'event'],
-            selected: _selected,
-            onChanged: _toggle,
+            selected: _selectedOccasions,
+            onChanged: (value) => _toggle(_selectedOccasions, value),
           ),
           _ChipGroup(
             label: 'Season',
             values: const ['hot', 'mild', 'cold', 'rain', 'winter'],
-            selected: _selected,
-            onChanged: _toggle,
+            selected: _selectedSeasons,
+            onChanged: (value) => _toggle(_selectedSeasons, value),
           ),
           _ChipGroup(
             label: 'Color mood',
             values: const ['neutral', 'dark', 'light', 'contrast', 'soft'],
-            selected: _selected,
-            onChanged: _toggle,
+            selected: _selectedColorMoods,
+            onChanged: (value) => _toggle(_selectedColorMoods, value),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -758,11 +770,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
     );
   }
 
-  void _toggle(String value) {
+  void _toggle(Set<String> selected, String value) {
     setState(() {
-      _selected.contains(value)
-          ? _selected.remove(value)
-          : _selected.add(value);
+      selected.contains(value) ? selected.remove(value) : selected.add(value);
     });
   }
 
@@ -771,10 +781,10 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
     try {
       final workflow = ref.read(outfitGenerationWorkflowProvider);
       final suggestions = await workflow.generate(
-        styleChips: _selected.toList(),
-        occasionChips: _selected.toList(),
-        seasonChips: _selected.toList(),
-        colorMoodChips: _selected.toList(),
+        styleChips: _selectedStyles.toList(),
+        occasionChips: _selectedOccasions.toList(),
+        seasonChips: _selectedSeasons.toList(),
+        colorMoodChips: _selectedColorMoods.toList(),
         note: _noteController.text.trim(),
       );
       if (mounted) {
