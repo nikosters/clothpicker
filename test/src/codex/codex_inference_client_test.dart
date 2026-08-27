@@ -113,6 +113,20 @@ void main() {
     final output = response['output']! as List;
     expect((output.single as Map)['type'], 'function_call');
   });
+
+  test('parses CRLF delimiters split across stream chunks', () async {
+    final response = await parseCodexEventStream(
+      Stream.fromIterable([
+        _bytes(
+          'event: response.output_text.delta\r\n'
+          'data: {"type":"response.output_text.delta","delta":"ok"}\r',
+        ),
+        _bytes('\n\r\n'),
+      ]),
+    );
+
+    expect(response['output_text'], 'ok');
+  });
 }
 
 Uint8List _bytes(String value) => Uint8List.fromList(utf8.encode(value));

@@ -67,13 +67,18 @@ String _normalizeJsonObjectText(String text) {
 }
 
 List<Map<String, Object?>> extractToolCalls(Map<String, Object?> response) {
+  return extractOutputItems(
+    response,
+  ).where((item) => item['type'] == 'function_call').toList(growable: false);
+}
+
+List<Map<String, Object?>> extractOutputItems(Map<String, Object?> response) {
   final output = response['output'];
   if (output is! List) {
     return const [];
   }
   return output
       .whereType<Map>()
-      .where((item) => item['type'] == 'function_call')
       .map((item) => item.cast<String, Object?>())
       .toList(growable: false);
 }

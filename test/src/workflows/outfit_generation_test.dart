@@ -45,6 +45,7 @@ void main() {
         if (requests.length == 1) {
           return {
             'output': [
+              {'type': 'reasoning', 'id': 'reasoning-1'},
               {
                 'type': 'function_call',
                 'name': 'get_clothing_details',
@@ -78,6 +79,8 @@ void main() {
 
     expect(requests, hasLength(2));
     final secondInput = requests[1]['input']! as List;
+    expect(secondInput[2]['type'], 'reasoning');
+    expect(secondInput[3]['type'], 'function_call');
     expect(secondInput.last['type'], 'function_call_output');
     expect(suggestions.single.itemIds, ['top-1', 'bottom-1']);
   });
@@ -89,7 +92,7 @@ void main() {
         'output_text': jsonEncode([
           {
             'title': 'Filtered',
-            'itemIds': ['top-1', 'missing'],
+            'itemIds': ['top-1', 'missing', 'top-1'],
             'rationale': 'Uses one real item.',
             'warnings': [],
           },
@@ -105,6 +108,64 @@ void main() {
     );
 
     expect(suggestions.single.itemIds, ['top-1']);
-    expect(suggestions.single.warnings.single, contains('Removed 1'));
+    expect(suggestions.single.warnings.single, contains('Removed 2'));
+  });
+
+  test('pinned items are sent to the model and kept in suggestions', () async {
+    Map<String, Object?>? request;
+    final workflow = OutfitGenerationWorkflow(
+      wardrobe: repository,
+      responseCreator: (body) async {
+        request = body;
+        return {
+          'output_text': jsonEncode([
+            {
+              'title': 'Pinned base',
+              'itemIds': ['bottom-1'],
+              'rationale': 'Keeps the chosen shirt.',
+              'warnings': [],
+            },
+          ]),
+        };
+      },
+    );
+
+    final suggestions = await workflow.generate(
+      styleChips: const [],
+      occasionChips: const [],
+      seasonChips: const [],
+      colorMoodChips: const [],
+      pinnedItemIds: const ['top-1', 'missing'],
+    );
+
+    final input = request!['input']! as List;
+    final userMessage = input[1] as Map<String, Object?>;
+    final payload = jsonDecode(userMessage['content']! as String) as Map;
+    expect(payload['pinned_item_ids'], ['top-1']);
+    expect(suggestions.single.itemIds, ['bottom-1', 'top-1']);
+    expect(suggestions.single.warnings.single, contains('1 pinned item'));
+  });
+
+  test('empty wardrobes do not call the model', () async {
+    await repository.deleteClothing('top-1');
+    await repository.deleteClothing('bottom-1');
+    var callCount = 0;
+    final workflow = OutfitGenerationWorkflow(
+      wardrobe: repository,
+      responseCreator: (_) async {
+        callCount++;
+        return const {};
+      },
+    );
+
+    final suggestions = await workflow.generate(
+      styleChips: const [],
+      occasionChips: const [],
+      seasonChips: const [],
+      colorMoodChips: const [],
+    );
+
+    expect(suggestions, isEmpty);
+    expect(callCount, 0);
   });
 }

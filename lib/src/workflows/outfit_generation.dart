@@ -27,25 +27,37 @@ class OutfitSuggestion {
 
   static OutfitSuggestion fromJson(Map<String, Object?> json) {
     return OutfitSuggestion(
-      title: json['title'] is String ? json['title']! as String : 'Outfit',
+      title: _normalizedString(json['title'], fallback: 'Outfit'),
       itemIds: _stringList(json['itemIds'] ?? json['item_ids']),
-      rationale: json['rationale'] is String
-          ? json['rationale']! as String
-          : '',
+      rationale: _normalizedString(json['rationale']),
       warnings: _stringList(json['warnings']),
-      canvasLayoutJson: json['canvasLayoutJson'] is String
-          ? json['canvasLayoutJson']! as String
-          : json['canvas_layout_json'] is String
-          ? json['canvas_layout_json']! as String
-          : null,
+      canvasLayoutJson: _optionalString(
+        json['canvasLayoutJson'] ?? json['canvas_layout_json'],
+      ),
     );
   }
 
   static List<String> _stringList(Object? value) {
     if (value is List) {
-      return value.whereType<String>().toList(growable: false);
+      return value
+          .whereType<String>()
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(growable: false);
     }
     return const [];
+  }
+
+  static String _normalizedString(Object? value, {String fallback = ''}) {
+    if (value is! String || value.trim().isEmpty) {
+      return fallback;
+    }
+    return value.trim();
+  }
+
+  static String? _optionalString(Object? value) {
+    final normalized = _normalizedString(value);
+    return normalized.isEmpty ? null : normalized;
   }
 }
 
@@ -56,7 +68,10 @@ class OutfitGenerationWorkflow {
     ResponseCreator? responseCreator,
     Uuid? uuid,
   }) : _wardrobe = wardrobe,
-       _responseCreator = responseCreator ?? client!.createResponse,
+       _responseCreator =
+           responseCreator ??
+           client?.createResponse ??
+           (throw ArgumentError('Provide a client or responseCreator.')),
        _uuid = uuid ?? const Uuid();
 
   final WardrobeRepository _wardrobe;
@@ -69,13 +84,23 @@ class OutfitGenerationWorkflow {
     required List<String> seasonChips,
     required List<String> colorMoodChips,
     String? note,
+    List<String> pinnedItemIds = const [],
   }) async {
     final summary = await _wardrobe.wardrobeSummary();
+    if (summary.isEmpty) {
+      return const [];
+    }
+    final validIds = await _wardrobe.existingItemIds();
+    final requiredIds = pinnedItemIds
+        .where(validIds.contains)
+        .toSet()
+        .toList(growable: false);
+    final feedback = await _wardrobe.feedbackSummary();
     final messages = [
       {
         'role': 'system',
         'content':
-            'You build outfits from local wardrobe item IDs. Use only provided IDs. Return strict JSON with suggestions.',
+            'You build outfits from local wardrobe item IDs. Use only provided IDs. Every suggestion must contain every pinned_item_id. Return strict JSON with suggestions.',
       },
       {
         'role': 'user',
@@ -86,25 +111,33 @@ class OutfitGenerationWorkflow {
           'season_weather': seasonChips,
           'color_mood': colorMoodChips,
           'note': note,
+          'pinned_item_ids': requiredIds,
+          'past_feedback': feedback,
         }),
       },
     ];
 
-    var response = await _responseCreator(_requestBody(messages));
-    final toolCalls = extractToolCalls(response);
-    if (toolCalls.isNotEmpty) {
+    List<Map<String, Object?>> input = messages;
+    for (var round = 0; round < 4; round++) {
+      final response = await _responseCreator(_requestBody(input));
+      final toolCalls = extractToolCalls(response);
+      if (toolCalls.isEmpty) {
+        final suggestions = _parseSuggestions(response);
+        return suggestions
+            .map(
+              (suggestion) => _validatedSuggestion(
+                suggestion,
+                validIds,
+                requiredIds: requiredIds,
+              ),
+            )
+            .where((suggestion) => suggestion.itemIds.isNotEmpty)
+            .toList(growable: false);
+      }
       final toolOutputs = await Future.wait(toolCalls.map(_resolveToolCall));
-      response = await _responseCreator(
-        _requestBody([...messages, ...toolOutputs]),
-      );
+      input = [...input, ...extractOutputItems(response), ...toolOutputs];
     }
-
-    final suggestions = _parseSuggestions(response);
-    final validIds = await _wardrobe.existingItemIds();
-    return suggestions
-        .map((suggestion) => _validatedSuggestion(suggestion, validIds))
-        .where((suggestion) => suggestion.itemIds.isNotEmpty)
-        .toList(growable: false);
+    throw const FormatException('Outfit generation exceeded four tool rounds.');
   }
 
   Future<void> saveSuggestion(
@@ -148,18 +181,22 @@ class OutfitGenerationWorkflow {
   ) async {
     final name = call['name'] as String?;
     final callId = call['call_id'] as String? ?? call['id'] as String? ?? '';
+    if (callId.isEmpty) {
+      throw const FormatException('Tool call did not contain an ID.');
+    }
     final arguments = _decodeArguments(call['arguments']);
     Object payload;
     switch (name) {
       case 'get_clothing_details':
         final ids = OutfitSuggestion._stringList(arguments['ids']);
         final details = await _wardrobe.getClothingDetails(ids);
-        payload = details.map(_clothingItemDetails).toList();
+        payload = details
+            .map(
+              (item) => _clothingItemDetails(item, _wardrobe.decodeListField),
+            )
+            .toList();
       case 'get_wardrobe_summary':
-        final filters = arguments['filters'] is Map
-            ? (arguments['filters']! as Map).cast<String, Object?>()
-            : null;
-        final summary = await _wardrobe.wardrobeSummary(filters: filters);
+        final summary = await _wardrobe.wardrobeSummary();
         payload = summary.map((item) => item.toJson()).toList();
       default:
         payload = {'error': 'Unknown tool: $name'};
@@ -176,19 +213,29 @@ class OutfitGenerationWorkflow {
       return value;
     }
     if (value is String && value.trim().isNotEmpty) {
-      final decoded = jsonDecode(value);
-      if (decoded is Map<String, Object?>) {
-        return decoded;
-      }
-      if (decoded is Map) {
-        return decoded.cast<String, Object?>();
+      try {
+        final decoded = jsonDecode(value);
+        if (decoded is Map<String, Object?>) {
+          return decoded;
+        }
+        if (decoded is Map) {
+          return decoded.cast<String, Object?>();
+        }
+      } on FormatException {
+        return const {};
       }
     }
     return const {};
   }
 
   List<OutfitSuggestion> _parseSuggestions(Map<String, Object?> response) {
-    final decoded = jsonDecode(extractOutputText(response));
+    final outputText = extractOutputText(response).trim();
+    if (outputText.isEmpty) {
+      throw const FormatException(
+        'Outfit response did not contain output text.',
+      );
+    }
+    final decoded = jsonDecode(outputText);
     final list = decoded is List
         ? decoded
         : decoded is Map
@@ -207,26 +254,45 @@ class OutfitGenerationWorkflow {
 
   OutfitSuggestion _validatedSuggestion(
     OutfitSuggestion suggestion,
-    Set<String> validIds,
-  ) {
-    final keptIds = suggestion.itemIds
-        .where(validIds.contains)
-        .toList(growable: false);
+    Set<String> validIds, {
+    List<String> requiredIds = const [],
+  }) {
+    final keptIds = <String>[];
+    final seenIds = <String>{};
+    for (final id in suggestion.itemIds) {
+      if (validIds.contains(id) && seenIds.add(id)) {
+        keptIds.add(id);
+      }
+    }
     final removedCount = suggestion.itemIds.length - keptIds.length;
+    final restoredIds = <String>[];
+    for (final id in requiredIds) {
+      if (validIds.contains(id) && seenIds.add(id)) {
+        keptIds.add(id);
+        restoredIds.add(id);
+      }
+    }
     return OutfitSuggestion(
       title: suggestion.title,
       itemIds: keptIds,
       rationale: suggestion.rationale,
       warnings: [
         ...suggestion.warnings,
-        if (removedCount > 0) 'Removed $removedCount unavailable item IDs.',
+        if (removedCount > 0)
+          'Removed $removedCount invalid or duplicate item IDs.',
+        if (restoredIds.isNotEmpty)
+          'Kept ${restoredIds.length} pinned '
+              '${restoredIds.length == 1 ? 'item' : 'items'} on the board.',
       ],
       canvasLayoutJson: suggestion.canvasLayoutJson,
     );
   }
 }
 
-Map<String, Object?> _clothingItemDetails(ClothingItem item) {
+Map<String, Object?> _clothingItemDetails(
+  ClothingItem item,
+  List<String> Function(String) decodeList,
+) {
   return {
     'id': item.id,
     'name': item.name,
@@ -234,15 +300,15 @@ Map<String, Object?> _clothingItemDetails(ClothingItem item) {
     'subCategory': item.subCategory,
     'description': item.description,
     'notes': item.userNotes,
-    'primaryColors': jsonDecode(item.primaryColors),
-    'secondaryColors': jsonDecode(item.secondaryColors),
-    'styleTags': jsonDecode(item.styleTags),
-    'seasonTags': jsonDecode(item.seasonTags),
-    'occasionTags': jsonDecode(item.occasionTags),
+    'primaryColors': decodeList(item.primaryColors),
+    'secondaryColors': decodeList(item.secondaryColors),
+    'styleTags': decodeList(item.styleTags),
+    'seasonTags': decodeList(item.seasonTags),
+    'occasionTags': decodeList(item.occasionTags),
     'warmthLevel': item.warmthLevel,
     'formality': item.formality,
     'fit': item.fit,
-    'materials': jsonDecode(item.materials),
+    'materials': decodeList(item.materials),
     'pattern': item.pattern,
   };
 }
@@ -268,36 +334,49 @@ const _tools = [
   {
     'type': 'function',
     'name': 'get_wardrobe_summary',
-    'description':
-        'Fetch compact local wardrobe summaries, optionally filtered.',
+    'description': 'Fetch compact local wardrobe summaries.',
     'parameters': {
       'type': 'object',
       'additionalProperties': false,
-      'properties': {
-        'filters': {'type': 'object'},
-      },
+      'required': [],
+      'properties': <String, Object?>{},
     },
   },
 ];
 
 const _outfitSchema = {
-  'type': 'array',
-  'items': {
-    'type': 'object',
-    'additionalProperties': false,
-    'required': ['title', 'itemIds', 'rationale', 'warnings'],
-    'properties': {
-      'title': {'type': 'string'},
-      'itemIds': {
-        'type': 'array',
-        'items': {'type': 'string'},
+  'type': 'object',
+  'additionalProperties': false,
+  'required': ['suggestions'],
+  'properties': {
+    'suggestions': {
+      'type': 'array',
+      'items': {
+        'type': 'object',
+        'additionalProperties': false,
+        'required': [
+          'title',
+          'itemIds',
+          'rationale',
+          'warnings',
+          'canvasLayoutJson',
+        ],
+        'properties': {
+          'title': {'type': 'string'},
+          'itemIds': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+          'rationale': {'type': 'string'},
+          'warnings': {
+            'type': 'array',
+            'items': {'type': 'string'},
+          },
+          'canvasLayoutJson': {
+            'type': ['string', 'null'],
+          },
+        },
       },
-      'rationale': {'type': 'string'},
-      'warnings': {
-        'type': 'array',
-        'items': {'type': 'string'},
-      },
-      'canvasLayoutJson': {'type': 'string'},
     },
   },
 };

@@ -14,6 +14,12 @@ import '../network/dio_factory.dart';
 const codexOAuthClientId = 'app_EMoamEEZ73f0CkXaXp7hrann';
 const codexRedirectUri = 'http://localhost:1455/auth/callback';
 const codexCallbackPath = '/auth/callback';
+const codexDeviceVerificationUri = 'https://auth.openai.com/codex/device';
+const codexDeviceRedirectUri = 'https://auth.openai.com/deviceauth/callback';
+const _codexDeviceCodeUri =
+    'https://auth.openai.com/api/accounts/deviceauth/usercode';
+const _codexDeviceTokenUri =
+    'https://auth.openai.com/api/accounts/deviceauth/token';
 
 typedef BrowserOpener = Future<void> Function(Uri uri);
 
@@ -91,17 +97,27 @@ class SecureCodexTokenStore implements CodexTokenStore {
     if (values.take(4).any((value) => value == null)) {
       return null;
     }
+    final expiresAt = DateTime.tryParse(values[3]!);
+    if (expiresAt == null) {
+      return null;
+    }
     return CodexAuthTokens(
       accessToken: values[0]!,
       refreshToken: values[1]!,
       idToken: values[2]!,
-      expiresAt: DateTime.parse(values[3]!),
+      expiresAt: expiresAt,
       chatgptAccountId: values[4],
     );
   }
 
   @override
-  Future<void> clear() => _storage.deleteAll();
+  Future<void> clear() => Future.wait([
+    _storage.delete(key: _accessToken),
+    _storage.delete(key: _refreshToken),
+    _storage.delete(key: _idToken),
+    _storage.delete(key: _expiresAt),
+    _storage.delete(key: _accountId),
+  ]);
 }
 
 class OAuthStateMismatch implements Exception {
@@ -112,6 +128,56 @@ class OAuthStateMismatch implements Exception {
 
   @override
   String toString() => 'OAuth state mismatch';
+}
+
+class CodexDeviceAuthException implements Exception {
+  const CodexDeviceAuthException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  @override
+  String toString() => message;
+}
+
+class CodexDeviceAuthCancelled implements Exception {
+  const CodexDeviceAuthCancelled();
+
+  @override
+  String toString() => 'Device sign-in was cancelled.';
+}
+
+class CodexDeviceAuthSession {
+  CodexDeviceAuthSession._({
+    required this.verificationUri,
+    required this.userCode,
+    required this.interval,
+    required String deviceAuthId,
+    required CodexAuthService service,
+  }) : _deviceAuthId = deviceAuthId,
+       _service = service;
+
+  final Uri verificationUri;
+  final String userCode;
+  final Duration interval;
+  final String _deviceAuthId;
+  final CodexAuthService _service;
+  final Completer<void> _cancelled = Completer<void>();
+  Future<CodexAuthTokens>? _completion;
+
+  Future<void> openBrowser() => _service._browserOpener(verificationUri);
+
+  Future<CodexAuthTokens> complete() {
+    return _completion ??= _service._completeDeviceSignIn(this);
+  }
+
+  void cancel() {
+    if (!_cancelled.isCompleted) {
+      _cancelled.complete();
+    }
+  }
+
+  bool get isCancelled => _cancelled.isCompleted;
 }
 
 class CodexAuthService {
@@ -134,12 +200,11 @@ class CodexAuthService {
   final CodexTokenStore _tokenStore;
   final BrowserOpener _browserOpener;
   Future<CodexAuthTokens>? _activeSignIn;
+  Future<CodexAuthTokens>? _activeRefresh;
 
   static PkcePair generatePkce([Random? random]) {
-    final bytes = List<int>.generate(
-      32,
-      (_) => (random ?? Random.secure()).nextInt(256),
-    );
+    final generator = random ?? Random.secure();
+    final bytes = List<int>.generate(32, (_) => generator.nextInt(256));
     final verifier = _base64UrlNoPadding(bytes);
     final challenge = _base64UrlNoPadding(
       sha256.convert(utf8.encode(verifier)).bytes,
@@ -165,6 +230,109 @@ class CodexAuthService {
 
   Future<void> signOut() => _tokenStore.clear();
 
+  Future<CodexDeviceAuthSession> startDeviceSignIn() async {
+    final response = await _dio.post<Map<String, Object?>>(
+      _codexDeviceCodeUri,
+      data: {'client_id': codexOAuthClientId},
+      options: Options(
+        contentType: Headers.jsonContentType,
+        validateStatus: (status) => status != null,
+      ),
+    );
+    final status = response.statusCode ?? 0;
+    if (status < 200 || status >= 300) {
+      if (status == HttpStatus.notFound) {
+        throw const CodexDeviceAuthException(
+          'Device-code login is not enabled. Enable it in ChatGPT Security settings, then try again.',
+          statusCode: HttpStatus.notFound,
+        );
+      }
+      throw CodexDeviceAuthException(
+        _deviceAuthError(
+          response.data,
+          fallback: 'Could not start device sign-in.',
+        ),
+        statusCode: status,
+      );
+    }
+    final data = response.data ?? const {};
+    final deviceAuthId = data['device_auth_id'] as String?;
+    final userCode =
+        data['user_code'] as String? ?? data['usercode'] as String?;
+    final interval = _deviceAuthInterval(data['interval']);
+    if (deviceAuthId == null ||
+        deviceAuthId.isEmpty ||
+        userCode == null ||
+        userCode.isEmpty) {
+      throw const CodexDeviceAuthException(
+        'OpenAI returned an invalid device sign-in response.',
+      );
+    }
+    return CodexDeviceAuthSession._(
+      verificationUri: Uri.parse(codexDeviceVerificationUri),
+      userCode: userCode,
+      interval: interval,
+      deviceAuthId: deviceAuthId,
+      service: this,
+    );
+  }
+
+  Future<CodexAuthTokens> _completeDeviceSignIn(
+    CodexDeviceAuthSession session,
+  ) async {
+    final deadline = DateTime.now().add(const Duration(minutes: 15));
+    while (DateTime.now().isBefore(deadline)) {
+      if (session.isCancelled) {
+        throw const CodexDeviceAuthCancelled();
+      }
+      final response = await _dio.post<Map<String, Object?>>(
+        _codexDeviceTokenUri,
+        data: {
+          'device_auth_id': session._deviceAuthId,
+          'user_code': session.userCode,
+        },
+        options: Options(
+          contentType: Headers.jsonContentType,
+          validateStatus: (status) => status != null,
+        ),
+      );
+      final status = response.statusCode ?? 0;
+      if (status >= 200 && status < 300) {
+        final data = response.data ?? const {};
+        final code = data['authorization_code'] as String?;
+        final verifier = data['code_verifier'] as String?;
+        if (code == null ||
+            code.isEmpty ||
+            verifier == null ||
+            verifier.isEmpty) {
+          throw const CodexDeviceAuthException(
+            'OpenAI returned an invalid device authorization.',
+          );
+        }
+        final tokens = await exchangeCode(
+          code: code,
+          codeVerifier: verifier,
+          redirectUri: codexDeviceRedirectUri,
+        );
+        await _tokenStore.save(tokens);
+        return tokens;
+      }
+      if (status != HttpStatus.forbidden && status != HttpStatus.notFound) {
+        throw CodexDeviceAuthException(
+          _deviceAuthError(response.data, fallback: 'Device sign-in failed.'),
+          statusCode: status,
+        );
+      }
+      await Future.any([
+        Future<void>.delayed(session.interval),
+        session._cancelled.future,
+      ]);
+    }
+    throw const CodexDeviceAuthException(
+      'The device code expired. Start sign-in again.',
+    );
+  }
+
   Future<CodexAuthTokens> signIn() async {
     final active = _activeSignIn;
     if (active != null) {
@@ -183,31 +351,23 @@ class CodexAuthService {
   Future<CodexAuthTokens> _performSignIn() async {
     final pkce = generatePkce();
     final state = generateState();
-    final server = await _bindCallbackServer();
+    final servers = await _OAuthCallbackServers.bind();
     try {
       await _browserOpener(_authorizeUri(pkce.challenge, state));
-      final request = await server
-          .where((request) => request.uri.path == codexCallbackPath)
-          .first
-          .timeout(const Duration(minutes: 5));
+      final request = await servers.waitForCallback(const Duration(minutes: 5));
+      String? code;
       try {
-        final code = validateCallback(request.uri, state);
+        code = validateCallback(request.uri, state);
         if (code == null || code.isEmpty) {
           throw StateError(
             'OAuth callback did not include an authorization code.',
           );
         }
-        final tokens = await exchangeCode(
-          code: code,
-          codeVerifier: pkce.verifier,
-        );
-        await _tokenStore.save(tokens);
         await _writeCallbackPage(
           request,
-          'Sign-in complete',
-          'You can return to Clothpicker.',
+          'Sign-in received',
+          'Return to Clothpicker to finish signing in.',
         );
-        return tokens;
       } catch (error) {
         final stateMismatch = error is OAuthStateMismatch;
         await _writeCallbackPage(
@@ -221,20 +381,14 @@ class CodexAuthService {
         );
         rethrow;
       }
-    } finally {
-      await server.close(force: true);
-    }
-  }
-
-  Future<HttpServer> _bindCallbackServer() async {
-    try {
-      return await HttpServer.bind(
-        InternetAddress.loopbackIPv6,
-        1455,
-        v6Only: false,
+      final tokens = await exchangeCode(
+        code: code,
+        codeVerifier: pkce.verifier,
       );
-    } on SocketException {
-      return HttpServer.bind(InternetAddress.loopbackIPv4, 1455);
+      await _tokenStore.save(tokens);
+      return tokens;
+    } finally {
+      await servers.close();
     }
   }
 
@@ -281,6 +435,7 @@ class CodexAuthService {
   Future<CodexAuthTokens> exchangeCode({
     required String code,
     required String codeVerifier,
+    String redirectUri = codexRedirectUri,
   }) async {
     final response = await _dio.post<Map<String, Object?>>(
       'https://auth.openai.com/oauth/token',
@@ -288,14 +443,50 @@ class CodexAuthService {
         'grant_type': 'authorization_code',
         'client_id': codexOAuthClientId,
         'code': code,
-        'redirect_uri': codexRedirectUri,
+        'redirect_uri': redirectUri,
         'code_verifier': codeVerifier,
       },
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     return parseTokenResponse(response.data ?? const {});
   }
 
-  Future<CodexAuthTokens> refreshTokens() async {
+  static Duration _deviceAuthInterval(Object? value) {
+    final seconds = switch (value) {
+      int seconds => seconds,
+      String text => int.tryParse(text.trim()),
+      _ => null,
+    };
+    return Duration(seconds: (seconds ?? 5).clamp(1, 30));
+  }
+
+  static String _deviceAuthError(
+    Map<String, Object?>? data, {
+    required String fallback,
+  }) {
+    if (data == null) {
+      return fallback;
+    }
+    for (final key in const ['error_description', 'message', 'error']) {
+      final value = data[key];
+      if (value is String && value.trim().isNotEmpty) {
+        return value.trim();
+      }
+    }
+    return fallback;
+  }
+
+  Future<CodexAuthTokens> refreshTokens() {
+    final active = _activeRefresh;
+    if (active != null) {
+      return active;
+    }
+    final refresh = _performTokenRefresh();
+    _activeRefresh = refresh;
+    return refresh.whenComplete(() => _activeRefresh = null);
+  }
+
+  Future<CodexAuthTokens> _performTokenRefresh() async {
     final current = await _tokenStore.read();
     if (current == null) {
       throw StateError('Cannot refresh without stored Codex tokens.');
@@ -307,6 +498,7 @@ class CodexAuthService {
         'client_id': codexOAuthClientId,
         'refresh_token': current.refreshToken,
       },
+      options: Options(contentType: Headers.formUrlEncodedContentType),
     );
     final tokens = parseTokenResponse(
       response.data ?? const {},
@@ -416,5 +608,68 @@ class CodexAuthService {
     if (!opened) {
       throw StateError('Could not open OAuth authorization URL.');
     }
+  }
+}
+
+class _OAuthCallbackServers {
+  _OAuthCallbackServers(this._servers);
+
+  final List<HttpServer> _servers;
+
+  static Future<_OAuthCallbackServers> bind() async {
+    final servers = <HttpServer>[];
+    Object? lastError;
+    for (final address in [
+      InternetAddress.loopbackIPv4,
+      InternetAddress.loopbackIPv6,
+    ]) {
+      try {
+        servers.add(
+          await HttpServer.bind(
+            address,
+            1455,
+            v6Only: address.type == InternetAddressType.IPv6,
+          ),
+        );
+      } on SocketException catch (error) {
+        lastError = error;
+      }
+    }
+    if (servers.isEmpty) {
+      throw StateError(
+        'Could not start the sign-in callback server: $lastError',
+      );
+    }
+    return _OAuthCallbackServers(servers);
+  }
+
+  Future<HttpRequest> waitForCallback(Duration timeout) async {
+    final callback = Completer<HttpRequest>();
+    final subscriptions = <StreamSubscription<HttpRequest>>[];
+    for (final server in _servers) {
+      subscriptions.add(
+        server.listen((request) async {
+          if (request.uri.path == codexCallbackPath && !callback.isCompleted) {
+            callback.complete(request);
+            return;
+          }
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+        }, onError: callback.completeError),
+      );
+    }
+    try {
+      return await callback.future.timeout(timeout);
+    } finally {
+      await Future.wait([
+        for (final subscription in subscriptions) subscription.cancel(),
+      ]);
+    }
+  }
+
+  Future<void> close() async {
+    await Future.wait([
+      for (final server in _servers) server.close(force: true),
+    ]);
   }
 }

@@ -1,0 +1,892 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Five visual directions for redesigning the Clothpicker outfits section.">
+  <title>Clothpicker outfits, five strange directions</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #151513;
+      --paper: #f2efe7;
+      --line: rgba(21, 21, 19, .16);
+      --muted: #6f6e67;
+      --orange: #ff5b35;
+      --acid: #d9ff43;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background:
+        radial-gradient(circle at 12% 3%, rgba(255, 91, 53, .13), transparent 22rem),
+        radial-gradient(circle at 88% 18%, rgba(82, 108, 255, .10), transparent 26rem),
+        var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: default; }
+    svg { display: block; }
+    a { color: inherit; }
+
+    .page-shell { width: min(1440px, 100%); margin: 0 auto; }
+
+    .hero {
+      min-height: 88vh;
+      padding: 26px clamp(22px, 5vw, 76px) 64px;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hero-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .hero-mark { display: flex; align-items: center; gap: 10px; }
+    .hero-mark::before {
+      content: "";
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 18px 0 0 var(--acid);
+      margin-right: 18px;
+    }
+
+    .hero-index { color: var(--muted); }
+    .hero-grid {
+      align-self: center;
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(260px, .7fr);
+      gap: clamp(30px, 7vw, 110px);
+      align-items: end;
+      padding-top: 72px;
+    }
+
+    .eyebrow {
+      margin: 0 0 20px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      max-width: 920px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(58px, 9vw, 132px);
+      font-weight: 400;
+      line-height: .84;
+      letter-spacing: -.066em;
+    }
+
+    h1 span { color: var(--orange); font-style: italic; }
+    .hero-copy { max-width: 430px; padding-bottom: 8px; }
+    .hero-copy p { margin: 0 0 24px; font-size: clamp(17px, 2vw, 22px); line-height: 1.35; }
+
+    .jump-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .jump-list a {
+      padding: 9px 12px;
+      border: 1px solid var(--ink);
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 760;
+      text-decoration: none;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .premise {
+      margin: 0 clamp(22px, 5vw, 76px);
+      padding: 44px 0;
+      display: grid;
+      grid-template-columns: minmax(160px, .45fr) minmax(0, 1fr);
+      gap: 34px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .premise h2,
+    .concept h2,
+    .decision h2 { margin: 0; font-weight: 640; letter-spacing: -.035em; }
+    .premise h2 { font-size: 16px; }
+    .premise p { margin: 0; max-width: 900px; font-size: clamp(19px, 2.5vw, 31px); line-height: 1.25; }
+
+    .concept {
+      min-height: 900px;
+      padding: 92px clamp(22px, 5vw, 76px);
+      display: grid;
+      grid-template-columns: minmax(310px, 430px) minmax(0, 1fr);
+      gap: clamp(44px, 8vw, 128px);
+      align-items: center;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .concept:nth-of-type(even) .concept-copy { order: 2; }
+    .concept:nth-of-type(even) .phone-stage { order: 1; }
+    .concept-number {
+      display: inline-flex;
+      width: 46px;
+      height: 46px;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 42px;
+      border: 1px solid currentColor;
+      border-radius: 50%;
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .concept h2 { font-size: clamp(48px, 6vw, 88px); line-height: .92; }
+    .concept-tagline {
+      margin: 22px 0 34px;
+      max-width: 570px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(20px, 2.5vw, 31px);
+      line-height: 1.26;
+    }
+
+    .concept-notes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+      max-width: 640px;
+    }
+
+    .note {
+      padding-top: 13px;
+      border-top: 1px solid currentColor;
+    }
+
+    .note h3 {
+      margin: 0 0 7px;
+      font-size: 11px;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    .note p { margin: 0; font-size: 14px; line-height: 1.5; }
+
+    .phone-stage {
+      min-height: 780px;
+      display: grid;
+      place-items: center;
+      position: relative;
+      isolation: isolate;
+    }
+
+    .phone-stage::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      width: min(720px, 90%);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, .45);
+      filter: blur(1px);
+    }
+
+    .phone {
+      width: 390px;
+      max-width: 100%;
+      height: 780px;
+      position: relative;
+      overflow: hidden;
+      border: 8px solid #10100f;
+      border-radius: 44px;
+      background: white;
+      box-shadow: 0 36px 80px rgba(31, 28, 22, .24), 0 3px 0 rgba(255,255,255,.65) inset;
+    }
+
+    .phone::after {
+      content: "";
+      position: absolute;
+      z-index: 20;
+      top: 9px;
+      left: 50%;
+      width: 92px;
+      height: 24px;
+      border-radius: 16px;
+      background: #10100f;
+      transform: translateX(-50%);
+    }
+
+    .phone-top {
+      height: 54px;
+      padding: 13px 20px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      position: relative;
+      z-index: 5;
+      font-size: 11px;
+      font-weight: 760;
+    }
+
+    .status-dots { display: flex; align-items: center; gap: 4px; }
+    .status-dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+    .status-dots i:last-child { width: 13px; border-radius: 5px; }
+
+    .garment { width: 100%; height: 100%; }
+    .garment use { stroke: currentColor; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+    .mini-icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+
+    /* 01 Orbit */
+    .orbit-concept { background: #d4ddff; color: #111329; }
+    .orbit-concept .phone-stage::before {
+      background: repeating-radial-gradient(circle, transparent 0 66px, rgba(26, 32, 73, .15) 67px 68px);
+    }
+
+    .orbit-phone {
+      color: #f7f4eb;
+      background:
+        radial-gradient(circle at 28% 18%, rgba(111, 77, 255, .48), transparent 20%),
+        radial-gradient(circle at 76% 49%, rgba(255, 87, 77, .25), transparent 28%),
+        #111126;
+    }
+
+    .orbit-head {
+      padding: 8px 20px 0;
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      position: relative;
+      z-index: 4;
+    }
+
+    .orbit-head h3 { margin: 0; font-family: Georgia, serif; font-size: 35px; font-weight: 400; letter-spacing: -.04em; }
+    .orbit-head button { width: 34px; height: 34px; border: 1px solid rgba(255,255,255,.28); border-radius: 50%; color: inherit; background: transparent; }
+    .orbit-field { height: 556px; position: relative; }
+    .orbit-ring {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 270px;
+      height: 270px;
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+    }
+
+    .orbit-ring::before,
+    .orbit-ring::after {
+      content: "";
+      position: absolute;
+      border: 1px dashed rgba(255,255,255,.14);
+      border-radius: 50%;
+      inset: 31px;
+    }
+
+    .orbit-ring::after { inset: 72px; border-style: solid; }
+    .orbit-core {
+      position: absolute;
+      left: 50%;
+      top: 48%;
+      width: 126px;
+      height: 126px;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255,255,255,.35);
+      border-radius: 50%;
+      background: rgba(248,245,237,.08);
+      box-shadow: 0 0 70px rgba(110, 77, 255, .5);
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+
+    .orbit-core b { display: block; font-family: Georgia, serif; font-size: 18px; font-weight: 400; }
+    .orbit-core small { display: block; margin-top: 5px; color: #b7b3ca; font-size: 9px; text-transform: uppercase; letter-spacing: .12em; }
+    .satellite {
+      position: absolute;
+      width: 78px;
+      height: 96px;
+      padding: 8px;
+      border: 1px solid rgba(255,255,255,.25);
+      border-radius: 18px;
+      background: rgba(255,255,255,.09);
+      backdrop-filter: blur(8px);
+      color: #f8f3e9;
+    }
+
+    .satellite.locked::after {
+      content: "LOCKED";
+      position: absolute;
+      left: 50%;
+      bottom: -20px;
+      font-size: 8px;
+      letter-spacing: .13em;
+      color: #d9ff43;
+      transform: translateX(-50%);
+    }
+
+    .sat-a { left: 30px; top: 63px; transform: rotate(-9deg); }
+    .sat-b { right: 27px; top: 102px; transform: rotate(8deg); }
+    .sat-c { right: 43px; bottom: 73px; transform: rotate(-5deg); }
+    .sat-d { left: 42px; bottom: 57px; transform: rotate(7deg); }
+    .sat-a { color: #ff765f; }
+    .sat-b { color: #b4beff; }
+    .sat-c { color: #e8e1d5; }
+    .sat-d { color: #d9ff43; }
+
+    .orbit-prompt {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 78px;
+      height: 55px;
+      padding: 0 6px 0 17px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1px solid rgba(255,255,255,.26);
+      border-radius: 30px;
+      background: rgba(10,10,28,.72);
+      font-size: 12px;
+    }
+
+    .orbit-prompt span { color: #c0bdd1; }
+    .orbit-prompt button { width: 43px; height: 43px; border: 0; border-radius: 50%; background: var(--acid); color: #111126; font-size: 20px; }
+    .orbit-nav {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 68px;
+      padding: 0 22px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(transparent, #111126 35%);
+      color: #86839a;
+      font-size: 9px;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+
+    .orbit-nav .active { color: white; }
+    .orbit-nav span { display: grid; gap: 4px; text-align: center; }
+    .orbit-nav i { width: 5px; height: 5px; margin: auto; border-radius: 50%; background: currentColor; }
+
+    /* 02 Slot machine */
+    .slot-concept { background: #ffd64d; color: #211b0f; }
+    .slot-concept .phone-stage::before { border-radius: 22%; background: #ff6a3d; transform: rotate(9deg); }
+    .slot-phone { background: #f2efe2; color: #191711; }
+    .slot-head { padding: 4px 17px 10px; display: flex; justify-content: space-between; align-items: center; }
+    .slot-logo { font-size: 14px; font-weight: 950; letter-spacing: -.03em; text-transform: uppercase; }
+    .slot-counter { padding: 5px 8px; border: 1px solid #181713; border-radius: 4px; font-family: ui-monospace, monospace; font-size: 10px; box-shadow: 2px 2px 0 #181713; }
+    .slot-marquee {
+      margin: 0 14px;
+      padding: 14px 12px 10px;
+      border: 3px solid #181713;
+      border-radius: 10px 10px 3px 3px;
+      background: #ff603b;
+      box-shadow: 5px 5px 0 #181713;
+      text-align: center;
+    }
+
+    .slot-marquee small { display: block; font-size: 8px; font-weight: 850; letter-spacing: .18em; text-transform: uppercase; }
+    .slot-marquee h3 { margin: 3px 0 0; font-family: Georgia, serif; font-size: 25px; font-style: italic; }
+    .reels {
+      margin: 15px 14px 0;
+      height: 394px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border: 3px solid #181713;
+      border-radius: 3px;
+      overflow: hidden;
+      background: #fffdf5;
+      box-shadow: 5px 5px 0 #181713;
+    }
+
+    .reel { position: relative; border-right: 2px solid #181713; overflow: hidden; }
+    .reel:last-child { border-right: 0; }
+    .reel::before,
+    .reel::after { content: ""; position: absolute; z-index: 2; left: 0; right: 0; height: 32px; }
+    .reel::before { top: 0; background: linear-gradient(#191711, transparent); opacity: .2; }
+    .reel::after { bottom: 0; background: linear-gradient(transparent, #191711); opacity: .16; }
+    .reel-item { height: 128px; padding: 20px 12px; border-bottom: 2px dashed #d0c9b7; color: #13120f; opacity: .26; }
+    .reel-item.selected { height: 138px; padding: 13px 9px; background: #e5ff64; color: #ff4c2f; opacity: 1; }
+    .reel:nth-child(2) .selected { background: #7a76ff; color: #fff7e8; }
+    .reel:nth-child(3) .selected { background: #ffcfda; color: #181713; }
+    .reel-label { position: absolute; z-index: 4; top: 50%; left: 50%; padding: 3px 6px; border: 1px solid #181713; background: #fffdf5; transform: translate(-50%, 38px) rotate(-3deg); font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .locks { margin: 12px 14px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .locks button { padding: 7px 3px; border: 1px solid #181713; border-radius: 4px; background: transparent; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .locks button:nth-child(2) { background: #181713; color: #fff; }
+    .pull {
+      margin: 0 14px;
+      width: calc(100% - 28px);
+      padding: 15px;
+      border: 3px solid #181713;
+      border-radius: 8px;
+      background: #ff603b;
+      color: #181713;
+      box-shadow: 5px 5px 0 #181713;
+      font-weight: 950;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    .slot-tabs { position: absolute; left: 15px; right: 15px; bottom: 16px; display: flex; justify-content: space-around; font: 9px ui-monospace, monospace; text-transform: uppercase; }
+    .slot-tabs b { border-bottom: 3px solid #ff603b; }
+
+    /* 03 Editorial */
+    .editorial-concept { background: #efebe0; color: #241f1b; }
+    .editorial-concept .phone-stage::before { background: repeating-linear-gradient(135deg, #9cb7ff 0 2px, transparent 2px 19px); border-radius: 0; transform: rotate(-4deg); }
+    .editorial-phone { background: #eee9dc; color: #241f1b; border-radius: 8px; border-width: 4px; }
+    .editorial-phone::after { display: none; }
+    .editorial-phone .phone-top { height: 39px; padding-top: 9px; }
+    .edition-line { margin: 0 17px; padding: 6px 0; display: flex; justify-content: space-between; border-top: 1px solid #241f1b; border-bottom: 1px solid #241f1b; font: 8px Georgia, serif; letter-spacing: .11em; text-transform: uppercase; }
+    .editorial-title { margin: 8px 16px 0; font-family: Georgia, serif; font-size: 48px; font-weight: 400; line-height: .83; letter-spacing: -.07em; }
+    .editorial-title i { color: #ff4c2f; }
+    .editorial-deck { margin: 9px 18px 0 131px; font-family: Georgia, serif; font-size: 11px; line-height: 1.22; }
+    .collage { height: 430px; position: relative; margin: 3px 13px 0; }
+    .collage-number { position: absolute; right: 3px; top: 5px; font: 72px Georgia, serif; color: #ff4c2f; }
+    .paper-garment {
+      position: absolute;
+      padding: 8px;
+      background: #faf7ef;
+      border: 1px solid #2d2823;
+      box-shadow: 5px 7px 0 rgba(36,31,27,.18);
+      color: #2c2925;
+    }
+
+    .paper-garment::after { content: attr(data-label); position: absolute; padding: 3px 5px; background: #241f1b; color: #f5f0e4; font: 7px ui-monospace, monospace; white-space: nowrap; text-transform: uppercase; }
+    .paper-shirt { width: 139px; height: 154px; left: 5px; top: 45px; transform: rotate(-6deg); color: #5c7ee5; }
+    .paper-shirt::after { left: -7px; bottom: -10px; transform: rotate(3deg); }
+    .paper-trouser { width: 142px; height: 214px; left: 105px; top: 152px; transform: rotate(4deg); color: #292b30; }
+    .paper-trouser::after { right: -16px; top: 25px; transform: rotate(8deg); }
+    .paper-shoe { width: 127px; height: 94px; right: 0; bottom: 11px; transform: rotate(-8deg); color: #ff5435; }
+    .paper-shoe::after { left: 9px; top: -9px; transform: rotate(5deg); }
+    .paper-bag { width: 90px; height: 104px; right: 7px; top: 73px; transform: rotate(9deg); color: #c8bb96; }
+    .paper-bag::after { right: -6px; bottom: 4px; transform: rotate(-8deg); }
+    .editorial-caption { position: absolute; left: 5px; bottom: 5px; width: 91px; font: italic 12px Georgia, serif; line-height: 1.15; transform: rotate(-3deg); }
+    .editorial-actions { margin: 0 16px; padding-top: 9px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; border-top: 1px solid #241f1b; }
+    .editorial-actions button { padding: 10px; border: 1px solid #241f1b; background: transparent; font: 9px ui-monospace, monospace; text-transform: uppercase; }
+    .editorial-actions button:first-child { background: #ff4c2f; color: #fff7ec; }
+    .editorial-folio { position: absolute; left: 16px; right: 16px; bottom: 13px; display: flex; justify-content: space-between; font: 8px Georgia, serif; letter-spacing: .08em; text-transform: uppercase; }
+
+    /* 04 Runway */
+    .runway-concept { background: #c7f3e6; color: #11342d; }
+    .runway-concept .phone-stage::before { background: linear-gradient(90deg, transparent 49.7%, #1a5b4e 49.7% 50.3%, transparent 50.3%), linear-gradient(#ff6b45 49.7%, transparent 49.7%); border-radius: 50% 50% 8% 8%; opacity: .28; }
+    .runway-phone { background: #dff8f0; color: #11342d; }
+    .runway-head { padding: 4px 18px 12px; display: flex; justify-content: space-between; align-items: end; }
+    .runway-head h3 { margin: 0; font-size: 25px; letter-spacing: -.05em; }
+    .weather-pill { padding: 6px 9px; border: 1px solid #11342d; border-radius: 999px; font-size: 9px; font-weight: 750; }
+    .days { margin: 0 18px; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid rgba(17,52,45,.3); border-bottom: 1px solid rgba(17,52,45,.3); }
+    .day { padding: 9px 2px; display: grid; gap: 2px; place-items: center; font-size: 8px; text-transform: uppercase; }
+    .day b { font-size: 17px; }
+    .day.active { background: #11342d; color: #dff8f0; }
+    .runway-scene { height: 474px; position: relative; overflow: hidden; }
+    .runway-scene::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      bottom: -95px;
+      width: 270px;
+      height: 440px;
+      border: 1px solid rgba(17,52,45,.28);
+      background: linear-gradient(100deg, transparent 49.6%, rgba(17,52,45,.23) 50%, transparent 50.4%), repeating-linear-gradient(0deg, transparent 0 48px, rgba(17,52,45,.12) 49px 50px);
+      transform: translateX(-50%) perspective(300px) rotateX(36deg);
+    }
+
+    .temperature { position: absolute; left: 17px; top: 21px; font: 50px Georgia, serif; letter-spacing: -.08em; }
+    .weather-copy { position: absolute; left: 20px; top: 76px; font-size: 9px; text-transform: uppercase; letter-spacing: .1em; }
+    .model {
+      position: absolute;
+      left: 50%;
+      top: 28px;
+      width: 175px;
+      height: 408px;
+      transform: translateX(-50%);
+    }
+
+    .model-head { position: absolute; z-index: 4; left: 69px; top: 0; width: 38px; height: 47px; border-radius: 48% 48% 40% 40%; background: #a77054; box-shadow: inset 0 9px 0 #25211f; }
+    .model-neck { position: absolute; z-index: 2; left: 79px; top: 41px; width: 18px; height: 30px; background: #a77054; }
+    .model-top { position: absolute; z-index: 3; left: 39px; top: 59px; width: 97px; height: 118px; clip-path: polygon(22% 0, 39% 7%, 61% 7%, 78% 0, 100% 26%, 82% 43%, 72% 31%, 76% 100%, 24% 100%, 28% 31%, 18% 43%, 0 26%); background: #ff6946; }
+    .model-coat { position: absolute; z-index: 2; left: 24px; top: 55px; width: 128px; height: 235px; clip-path: polygon(21% 0, 38% 8%, 62% 8%, 79% 0, 94% 8%, 100% 100%, 62% 91%, 50% 55%, 38% 91%, 0 100%, 6% 8%); background: #173d35; opacity: .94; }
+    .model-legs { position: absolute; z-index: 1; left: 54px; top: 164px; width: 69px; height: 212px; clip-path: polygon(0 0, 100% 0, 91% 100%, 60% 100%, 50% 39%, 40% 100%, 9% 100%); background: #d1c9ad; }
+    .model-shoes::before, .model-shoes::after { content: ""; position: absolute; z-index: 4; bottom: 13px; width: 48px; height: 18px; border-radius: 70% 10% 20% 15%; background: #ff6946; }
+    .model-shoes::before { left: 39px; }
+    .model-shoes::after { right: 34px; transform: scaleX(-1); }
+    .runway-callout { position: absolute; right: 15px; top: 111px; width: 92px; padding: 8px; border: 1px solid #11342d; background: #d9ff43; font-size: 9px; line-height: 1.25; transform: rotate(4deg); }
+    .runway-callout b { display: block; margin-bottom: 3px; text-transform: uppercase; }
+    .runway-actions { margin: 0 18px; display: flex; gap: 8px; }
+    .runway-actions button { height: 48px; border: 1px solid #11342d; border-radius: 24px; background: transparent; color: inherit; font-size: 10px; font-weight: 760; }
+    .runway-actions button:first-child { flex: 1; background: #11342d; color: #dff8f0; }
+    .runway-actions button:last-child { width: 48px; font-size: 18px; }
+    .runway-nav { position: absolute; left: 18px; right: 18px; bottom: 15px; display: flex; justify-content: space-between; font-size: 9px; font-weight: 700; text-transform: uppercase; }
+    .runway-nav .active { color: #ff4e2c; }
+
+    /* 05 Lab */
+    .lab-concept { background: #242828; color: #f1f5eb; }
+    .lab-concept .phone-stage::before { background: repeating-conic-gradient(from 45deg, #d9ff43 0 6deg, transparent 6deg 18deg); opacity: .12; }
+    .lab-phone { background: #0d1515; color: #eaf1e8; border-color: #d9ff43; box-shadow: 0 36px 80px rgba(0,0,0,.42), 0 0 0 1px #10100f; }
+    .lab-phone::after { background: #d9ff43; }
+    .lab-head { padding: 6px 18px 10px; display: flex; justify-content: space-between; align-items: end; }
+    .lab-head h3 { margin: 0; font: 20px ui-monospace, monospace; letter-spacing: -.05em; }
+    .lab-head span { color: #d9ff43; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .lab-tabs { margin: 0 15px; display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid #41504f; }
+    .lab-tabs span { padding: 7px 2px; border-right: 1px solid #41504f; color: #82918f; font: 7px ui-monospace, monospace; text-align: center; text-transform: uppercase; }
+    .lab-tabs span:last-child { border-right: 0; }
+    .lab-tabs .active { background: #d9ff43; color: #0d1515; }
+    .lab-readout { margin: 16px 17px 8px; display: flex; justify-content: space-between; align-items: end; }
+    .lab-readout small { display: block; color: #7e908d; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .lab-readout b { font: 29px ui-monospace, monospace; letter-spacing: -.08em; }
+    .lab-score { color: #d9ff43; text-align: right; }
+    .dna-board { height: 445px; margin: 0 16px; position: relative; border: 1px solid #41504f; overflow: hidden; background: linear-gradient(rgba(217,255,67,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(217,255,67,.045) 1px, transparent 1px); background-size: 22px 22px; }
+    .dna-line { position: absolute; left: 50%; top: 25px; bottom: 25px; border-left: 1px dashed #d9ff43; }
+    .lab-item { position: absolute; width: 112px; height: 117px; padding: 8px; border: 1px solid #50605e; background: rgba(19,31,30,.92); }
+    .lab-item::before { content: attr(data-code); position: absolute; top: 5px; left: 6px; color: #80908e; font: 7px ui-monospace, monospace; }
+    .lab-item::after { content: ""; position: absolute; top: 50%; width: 34px; border-top: 1px solid #d9ff43; }
+    .lab-left { left: 23px; }
+    .lab-left::after { left: 100%; }
+    .lab-right { right: 23px; }
+    .lab-right::after { right: 100%; }
+    .lab-1 { top: 20px; color: #6386ff; }
+    .lab-2 { top: 116px; color: #e7e5d8; }
+    .lab-3 { top: 215px; color: #ff6a45; }
+    .lab-4 { top: 310px; color: #d9ff43; }
+    .node { position: absolute; left: 50%; width: 8px; height: 8px; border: 1px solid #d9ff43; border-radius: 50%; background: #0d1515; transform: translate(-50%, -50%); }
+    .node-1 { top: 78px; } .node-2 { top: 174px; } .node-3 { top: 273px; } .node-4 { top: 368px; }
+    .lab-meter { margin: 10px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .metric { padding: 8px; border: 1px solid #41504f; }
+    .metric span { display: flex; justify-content: space-between; color: #849491; font: 7px ui-monospace, monospace; text-transform: uppercase; }
+    .bar { height: 4px; margin-top: 6px; background: #2f3c3b; }
+    .bar i { display: block; height: 100%; background: #d9ff43; }
+    .lab-actions { margin: 0 16px; display: grid; grid-template-columns: 1fr 48px; gap: 8px; }
+    .lab-actions button { height: 45px; border: 1px solid #d9ff43; background: transparent; color: #d9ff43; font: 9px ui-monospace, monospace; text-transform: uppercase; }
+    .lab-actions button:first-child { background: #d9ff43; color: #0d1515; font-weight: 850; }
+    .lab-foot { position: absolute; left: 17px; right: 17px; bottom: 13px; display: flex; justify-content: space-between; color: #6c7c79; font: 7px ui-monospace, monospace; text-transform: uppercase; }
+
+    .decision {
+      padding: 88px clamp(22px, 5vw, 76px) 110px;
+      background: #f8f6ef;
+    }
+
+    .decision-head { display: grid; grid-template-columns: .55fr 1fr; gap: 32px; align-items: end; margin-bottom: 44px; }
+    .decision h2 { font-size: clamp(42px, 6vw, 80px); line-height: .95; }
+    .decision-intro { margin: 0; max-width: 690px; font: clamp(19px, 2.4vw, 29px)/1.28 Georgia, serif; }
+    .matrix { width: 100%; border-collapse: collapse; font-size: 14px; }
+    .matrix th, .matrix td { padding: 16px 12px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+    .matrix th { font-size: 10px; letter-spacing: .11em; text-transform: uppercase; }
+    .matrix tbody th { width: 20%; font-size: 15px; letter-spacing: 0; text-transform: none; }
+    .matrix tr:last-child > * { border-bottom: 1px solid var(--line); }
+    .pick { display: inline-block; padding: 3px 7px; border-radius: 999px; background: var(--orange); color: white; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+
+    .build-note {
+      margin-top: 54px;
+      padding: 28px;
+      display: grid;
+      grid-template-columns: .65fr 1.35fr;
+      gap: 32px;
+      border: 1px solid var(--ink);
+      background: var(--acid);
+    }
+
+    .build-note h3 { margin: 0; font-size: 20px; }
+    .build-note p { margin: 0 0 13px; }
+    .build-note code { padding: 2px 5px; background: rgba(255,255,255,.6); font-size: .9em; }
+    footer { padding: 24px clamp(22px, 5vw, 76px); display: flex; justify-content: space-between; gap: 20px; background: #151513; color: #aaa99f; font-size: 11px; }
+
+    @media (max-width: 980px) {
+      .hero-grid, .concept, .decision-head { grid-template-columns: 1fr; }
+      .concept:nth-of-type(even) .concept-copy { order: initial; }
+      .concept:nth-of-type(even) .phone-stage { order: initial; }
+      .concept { padding-top: 72px; }
+      .concept-copy { max-width: 700px; }
+      .phone-stage { min-height: 820px; }
+      .premise { grid-template-columns: 1fr; }
+      .build-note { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 620px) {
+      .hero { min-height: auto; padding-bottom: 42px; }
+      .hero-grid { padding-top: 64px; }
+      .hero-index { display: none; }
+      .concept { padding-left: 16px; padding-right: 16px; gap: 30px; }
+      .concept-copy { padding: 0 6px; }
+      .concept-notes { grid-template-columns: 1fr; }
+      .phone-stage { min-height: 790px; }
+      .phone { width: calc(100vw - 32px); max-width: 358px; }
+      .matrix { display: block; overflow-x: auto; }
+      .decision-head { margin-bottom: 28px; }
+      footer { flex-direction: column; }
+    }
+
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <defs>
+      <symbol id="g-shirt" viewBox="0 0 100 120">
+        <path fill="currentColor" d="M27 8 42 2h16l15 6 22 19-15 20-10-8v75H30V39l-10 8L5 27 27 8Z"/>
+        <path fill="none" d="M41 3c1 13 17 13 18 0M30 39l5-5m35 5-5-5"/>
+      </symbol>
+      <symbol id="g-jacket" viewBox="0 0 100 120">
+        <path fill="currentColor" d="M27 7 42 1h16l15 6 21 17-13 24-11-8v75H30V40l-11 8L6 24 27 7Z"/>
+        <path fill="none" d="m42 2 8 22 8-22M50 24v90M32 68h13m10 0h13"/>
+      </symbol>
+      <symbol id="g-trouser" viewBox="0 0 100 120">
+        <path fill="currentColor" d="M20 3h60l-5 112H54L50 49l-4 66H25L20 3Z"/>
+        <path fill="none" d="M22 16h56M50 3v46"/>
+      </symbol>
+      <symbol id="g-skirt" viewBox="0 0 100 120">
+        <path fill="currentColor" d="M28 4h44l20 110H8L28 4Z"/>
+        <path fill="none" d="M26 18h48M50 19v91"/>
+      </symbol>
+      <symbol id="g-shoe" viewBox="0 0 120 80">
+        <path fill="currentColor" d="M7 42c18 1 31-12 42-28l19 9c5 17 20 20 43 26 8 2 9 13 1 18-8 5-80 3-98 0-13-2-17-15-7-25Z"/>
+        <path fill="none" d="M11 51c32 8 70 9 106 4M58 25l13-3m-7 9 13-2"/>
+      </symbol>
+      <symbol id="g-bag" viewBox="0 0 100 110">
+        <path fill="currentColor" d="M13 35h74l8 68H5l8-68Z"/>
+        <path fill="none" d="M31 41C27 9 73 9 69 41M10 56h80"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="page-shell">
+    <header class="hero">
+      <nav class="hero-nav" aria-label="Document navigation">
+        <div class="hero-mark">Clothpicker / concept study</div>
+        <div class="hero-index">Five directions, August 2026</div>
+      </nav>
+      <div class="hero-grid">
+        <div>
+          <p class="eyebrow">Outfits need a point of view</p>
+          <h1>Five ways to make getting dressed feel <span>strange again.</span></h1>
+        </div>
+        <div class="hero-copy">
+          <p>The current section works like a settings panel. These directions treat an outfit as something to play with, collect, schedule, or inspect.</p>
+          <div class="jump-list" aria-label="Jump to a concept">
+            <a href="#orbit">Orbit</a>
+            <a href="#jackpot">Jackpot</a>
+            <a href="#issue">Issue</a>
+            <a href="#runway">Runway</a>
+            <a href="#lab">Lab</a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="premise" aria-labelledby="premise-title">
+      <h2 id="premise-title">Starting point</h2>
+      <p>Keep generation, saved looks, planning, packing, and insights. Replace the tab strip and form-first layout with one strong metaphor. The clothes should dominate the screen. Filters should feel like part of the act of styling, not database controls.</p>
+    </section>
+
+    <main>
+      <section class="concept orbit-concept" id="orbit" aria-labelledby="orbit-title">
+        <div class="concept-copy">
+          <span class="concept-number">01</span>
+          <h2 id="orbit-title">Outfit orbit</h2>
+          <p class="concept-tagline">The outfit is a small solar system. Lock the pieces you love, then spin the rest into a new formation.</p>
+          <div class="concept-notes">
+            <article class="note"><h3>Gesture</h3><p>Drag pieces around the center. Tap one to lock it. The glowing prompt regenerates only the unlocked satellites.</p></article>
+            <article class="note"><h3>Navigation</h3><p>Saved looks, calendar, packing, and stats become destinations around the same universe instead of full-width tabs.</p></article>
+            <article class="note"><h3>Best for</h3><p>A signature generation screen. It turns four ordinary chips into a compact prompt and makes the clothes the interface.</p></article>
+            <article class="note"><h3>Risk</h3><p>Radial layouts need careful semantics and a linear fallback for TalkBack. The canvas must also work with three or eight items.</p></article>
+          </div>
+        </div>
+        <div class="phone-stage" aria-label="Mobile mockup of the Outfit orbit concept">
+          <div class="phone orbit-phone">
+            <div class="phone-top"><span>9:41</span><span class="status-dots"><i></i><i></i><i></i></span></div>
+            <div class="orbit-head"><h3>Tonight's orbit</h3><button aria-label="More options">•••</button></div>
+            <div class="orbit-field">
+              <div class="orbit-ring"></div>
+              <div class="orbit-core"><div><b>Gallery opening</b><small>mild · contrast</small></div></div>
+              <div class="satellite sat-a locked"><svg class="garment" viewBox="0 0 100 120"><use href="#g-jacket"/></svg></div>
+              <div class="satellite sat-b"><svg class="garment" viewBox="0 0 100 120"><use href="#g-shirt"/></svg></div>
+              <div class="satellite sat-c"><svg class="garment" viewBox="0 0 100 120"><use href="#g-trouser"/></svg></div>
+              <div class="satellite sat-d"><svg class="garment" viewBox="0 0 120 80"><use href="#g-shoe"/></svg></div>
+            </div>
+            <div class="orbit-prompt"><span>Make it sharper, less safe...</span><button aria-label="Generate outfit">↻</button></div>
+            <nav class="orbit-nav" aria-label="Outfit sections"><span class="active"><i></i>Orbit</span><span><i></i>Saved</span><span><i></i>Plan</span><span><i></i>Pack</span><span><i></i>Stats</span></nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept slot-concept" id="jackpot" aria-labelledby="jackpot-title">
+        <div class="concept-copy">
+          <span class="concept-number">02</span>
+          <h2 id="jackpot-title">Wardrobe jackpot</h2>
+          <p class="concept-tagline">Generation becomes a three-reel machine. Lock one column, reroll two, and stop pretending personal style is a solemn affair.</p>
+          <div class="concept-notes">
+            <article class="note"><h3>Gesture</h3><p>Swipe each reel independently or hit pull again. Locks preserve the selected layer while the model finds compatible replacements.</p></article>
+            <article class="note"><h3>Filters</h3><p>Occasion and weather sit in the marquee. A tap opens the existing style, season, occasion, and color choices.</p></article>
+            <article class="note"><h3>Best for</h3><p>Fast remixing. It explains generation constraints through play and gives immediate control after a nearly good result.</p></article>
+            <article class="note"><h3>Risk</h3><p>The joke cannot make saving or warnings feel trivial. Use the arcade skin for generation, then calm it down on outfit details.</p></article>
+          </div>
+        </div>
+        <div class="phone-stage" aria-label="Mobile mockup of the Wardrobe jackpot concept">
+          <div class="phone slot-phone">
+            <div class="phone-top"><span>9:41</span><span class="status-dots"><i></i><i></i><i></i></span></div>
+            <div class="slot-head"><span class="slot-logo">Clothpicker 777</span><span class="slot-counter">12 looks</span></div>
+            <div class="slot-marquee"><small>Today's brief · 18° · no rain</small><h3>Office, but a little unhinged</h3></div>
+            <div class="reels">
+              <div class="reel">
+                <div class="reel-item"><svg class="garment" viewBox="0 0 100 120"><use href="#g-shirt"/></svg></div>
+                <div class="reel-item selected"><svg class="garment" viewBox="0 0 100 120"><use href="#g-jacket"/></svg></div>
+                <div class="reel-item"><svg class="garment" viewBox="0 0 100 120"><use href="#g-shirt"/></svg></div>
+                <span class="reel-label">layer</span>
+              </div>
+              <div class="reel">
+                <div class="reel-item"><svg class="garment" viewBox="0 0 100 120"><use href="#g-skirt"/></svg></div>
+                <div class="reel-item selected"><svg class="garment" viewBox="0 0 100 120"><use href="#g-trouser"/></svg></div>
+                <div class="reel-item"><svg class="garment" viewBox="0 0 100 120"><use href="#g-trouser"/></svg></div>
+                <span class="reel-label">bottom</span>
+              </div>
+              <div class="reel">
+                <div class="reel-item"><svg class="garment" viewBox="0 0 120 80"><use href="#g-shoe"/></svg></div>
+                <div class="reel-item selected"><svg class="garment" viewBox="0 0 120 80"><use href="#g-shoe"/></svg></div>
+                <div class="reel-item"><svg class="garment" viewBox="0 0 100 110"><use href="#g-bag"/></svg></div>
+                <span class="reel-label">finish</span>
+              </div>
+            </div>
+            <div class="locks"><button>Lock layer</button><button>Locked</button><button>Lock finish</button></div>
+            <button class="pull">Pull again</button>
+            <nav class="slot-tabs" aria-label="Outfit sections"><b>Play</b><span>Saved</span><span>Plan</span><span>Pack</span></nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept editorial-concept" id="issue" aria-labelledby="issue-title">
+        <div class="concept-copy">
+          <span class="concept-number">03</span>
+          <h2 id="issue-title">The daily issue</h2>
+          <p class="concept-tagline">Saved outfits become a personal fashion magazine. Every look gets a cover, a caption, and enough white space to feel worth keeping.</p>
+          <div class="concept-notes">
+            <article class="note"><h3>Gesture</h3><p>Swipe through covers. Pinch into a contact sheet. Long press a garment to swap, record wear, or open its wardrobe detail.</p></article>
+            <article class="note"><h3>Organization</h3><p>Planner dates become issue dates. Packing lists become travel editions. Insights appear as a monthly editor's note.</p></article>
+            <article class="note"><h3>Best for</h3><p>A saved-outfit library people want to revisit. The collage also tolerates clothing cutouts with uneven shapes and proportions.</p></article>
+            <article class="note"><h3>Risk</h3><p>Layout generation needs a handful of deterministic templates. Fully random placement will crop clothes and create unreadable covers.</p></article>
+          </div>
+        </div>
+        <div class="phone-stage" aria-label="Mobile mockup of the Daily issue concept">
+          <div class="phone editorial-phone">
+            <div class="phone-top"><span>9:41</span><span>•••</span></div>
+            <div class="edition-line"><span>Personal style weekly</span><span>Issue 042</span></div>
+            <h3 class="editorial-title">The <i>blue</i><br>period.</h3>
+            <p class="editorial-deck">One reliable jacket, a reckless shoe, and the trousers that make both behave.</p>
+            <div class="collage">
+              <span class="collage-number">04</span>
+              <div class="paper-garment paper-shirt" data-label="01 cobalt shirt"><svg class="garment" viewBox="0 0 100 120"><use href="#g-shirt"/></svg></div>
+              <div class="paper-garment paper-trouser" data-label="02 wide trouser"><svg class="garment" viewBox="0 0 100 120"><use href="#g-trouser"/></svg></div>
+              <div class="paper-garment paper-bag" data-label="03 canvas tote"><svg class="garment" viewBox="0 0 100 110"><use href="#g-bag"/></svg></div>
+              <div class="paper-garment paper-shoe" data-label="04 loud finish"><svg class="garment" viewBox="0 0 120 80"><use href="#g-shoe"/></svg></div>
+              <p class="editorial-caption">Saved Tuesday. Worn twice. Still good.</p>
+            </div>
+            <div class="editorial-actions"><button>Wear this look</button><button>Remix one piece</button></div>
+            <div class="editorial-folio"><span>Archive · Calendar · Editions</span><span>12 / 46</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept runway-concept" id="runway" aria-labelledby="runway-title">
+        <div class="concept-copy">
+          <span class="concept-number">04</span>
+          <h2 id="runway-title">Forecast runway</h2>
+          <p class="concept-tagline">The planner takes center stage. Each day is a runway where weather, availability, and one complete silhouette meet.</p>
+          <div class="concept-notes">
+            <article class="note"><h3>Gesture</h3><p>Scrub the date rail to move through the week. Swipe the model sideways for alternate saved looks that suit the forecast.</p></article>
+            <article class="note"><h3>Warnings</h3><p>Weather conflicts attach to the exact garment causing them. The user sees why a coat runs warm instead of a generic red sentence.</p></article>
+            <article class="note"><h3>Best for</h3><p>Daily retention. The outfit section opens with a useful answer for today, then makes planning tomorrow one horizontal swipe away.</p></article>
+            <article class="note"><h3>Risk</h3><p>This direction depends on good cutouts. Original rectangular photos need a clean card treatment rather than being forced onto the figure.</p></article>
+          </div>
+        </div>
+        <div class="phone-stage" aria-label="Mobile mockup of the Forecast runway concept">
+          <div class="phone runway-phone">
+            <div class="phone-top"><span>9:41</span><span class="status-dots"><i></i><i></i><i></i></span></div>
+            <div class="runway-head"><h3>Your week</h3><span class="weather-pill">Moscow · live</span></div>
+            <div class="days"><div class="day"><span>Mon</span><b>24</b></div><div class="day"><span>Tue</span><b>25</b></div><div class="day active"><span>Wed</span><b>26</b></div><div class="day"><span>Thu</span><b>27</b></div><div class="day"><span>Fri</span><b>28</b></div></div>
+            <div class="runway-scene">
+              <div class="temperature">12°</div><div class="weather-copy">Cloudy · wind 18 km/h</div>
+              <div class="model"><div class="model-head"></div><div class="model-neck"></div><div class="model-coat"></div><div class="model-top"></div><div class="model-legs"></div><div class="model-shoes"></div></div>
+              <div class="runway-callout"><b>Warm at noon</b>Lose the coat after 14:00.</div>
+            </div>
+            <div class="runway-actions"><button>Wear this today</button><button aria-label="See alternate outfit">↔</button></div>
+            <nav class="runway-nav" aria-label="Outfit sections"><span class="active">Week</span><span>Closet</span><span>Create</span><span>Pack</span></nav>
+          </div>
+        </div>
+      </section>
+
+      <section class="concept lab-concept" id="lab" aria-labelledby="lab-title">
+        <div class="concept-copy">
+          <span class="concept-number">05</span>
+          <h2 id="lab-title">Outfit lab</h2>
+          <p class="concept-tagline">A forensic styling console for people who want to know why a look works, where it repeats, and what one swap would fix.</p>
+          <div class="concept-notes">
+            <article class="note"><h3>Gesture</h3><p>Tap a node to isolate color, warmth, formality, or wear history. Swap an item and watch the compatibility readout change.</p></article>
+            <article class="note"><h3>Insights</h3><p>Existing wardrobe stats become live outfit measurements. Repetition and availability can influence generation before the user saves.</p></article>
+            <article class="note"><h3>Best for</h3><p>Power users and explainable generation. The system turns model rationale into scannable evidence attached to each garment.</p></article>
+            <article class="note"><h3>Risk</h3><p>A score can imply false precision. Label it as a heuristic, show the inputs, and never frame a low score as a fashion mistake.</p></article>
+          </div>
+        </div>
+        <div class="phone-stage" aria-label="Mobile mockup of the Outfit lab concept">
+          <div class="phone lab-phone">
+            <div class="phone-top"><span>09:41:02</span><span class="status-dots"><i></i><i></i><i></i></span></div>
+            <div class="lab-head"><h3>OUTFIT/LAB</h3><span>Local wardrobe connected</span></div>
+            <nav class="lab-tabs" aria-label="Outfit sections"><span class="active">Build</span><span>Saved</span><span>Plan</span><span>Pack</span><span>Data</span></nav>
+            <div class="lab-readout"><div><small>Experiment 028</small><b>Soft armor</b></div><div class="lab-score"><small>Fit confidence</small><b>87%</b></div></div>
+            <div class="dna-board">
+              <div class="dna-line"></div>
+              <div class="lab-item lab-left lab-1" data-code="LYR_008"><svg class="garment" viewBox="0 0 100 120"><use href="#g-jacket"/></svg></div><span class="node node-1"></span>
+              <div class="lab-item lab-right lab-2" data-code="TOP_014"><svg class="garment" viewBox="0 0 100 120"><use href="#g-shirt"/></svg></div><span class="node node-2"></span>
+              <div class="lab-item lab-left lab-3" data-code="BTM_031"><svg class="garment" viewBox="0 0 100 120"><use href="#g-trouser"/></svg></div><span class="node node-3"></span>
+              <div class="lab-item lab-right lab-4" data-code="SHO_006"><svg class="garment" viewBox="0 0 120 80"><use href="#g-shoe"/></svg></div><span class="node node-4"></span>
+            </div>
+            <div class="lab-meter"><div class="metric"><span><b>Color tension</b><b>68</b></span><div class="bar"><i style="width:68%"></i></div></div><div class="metric"><span><b>Repeat risk</b><b>22</b></span><div class="bar"><i style="width:22%"></i></div></div></div>
+            <div class="lab-actions"><button>Run another combination</button><button aria-label="Save outfit">+</button></div>
+            <div class="lab-foot"><span>Heuristic, not a rule</span><span>4 available items</span></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <section class="decision" aria-labelledby="decision-title">
+      <div class="decision-head">
+        <h2 id="decision-title">What I would build</h2>
+        <p class="decision-intro">Start with Orbit as the new Generate view, then borrow the Daily Issue treatment for Saved. That pairing feels distinctive without making the planner, packing tools, or accessibility depend on one unusual layout.</p>
+      </div>
+      <table class="matrix">
+        <thead><tr><th>Direction</th><th>Strongest moment</th><th>Build weight</th><th>How it uses what exists</th></tr></thead>
+        <tbody>
+          <tr><th>Outfit orbit <span class="pick">Lead</span></th><td>Generate and remix</td><td>Medium</td><td>Uses the current generation request and item IDs. Add per-item lock state on the client.</td></tr>
+          <tr><th>Wardrobe jackpot</th><td>Fast alternatives</td><td>Medium to high</td><td>Needs category-aware partial rerolls. The present workflow returns complete outfits.</td></tr>
+          <tr><th>The daily issue</th><td>Saved library</td><td>Medium</td><td>Uses saved outfits, rationale, wear records, and cutouts. Add deterministic collage templates.</td></tr>
+          <tr><th>Forecast runway</th><td>Planner and weather</td><td>High</td><td>Uses outfit plans and Open-Meteo fields. The figure treatment needs reliable background removal.</td></tr>
+          <tr><th>Outfit lab</th><td>Insights and trust</td><td>High</td><td>Uses existing tags, warmth, formality, availability, feedback, and wear history. Define honest heuristics.</td></tr>
+        </tbody>
+      </table>
+      <aside class="build-note">
+        <h3>Concrete implementation path</h3>
+        <div>
+          <p>The outfits shell and all five current tabs live in <code>lib/main.dart</code>. Split that section into <code>lib/src/outfits/</code> before attempting a visual rewrite. Keep <code>OutfitGenerationWorkflow</code> and the repository contracts intact for the first prototype.</p>
+          <p>Prototype Orbit with fixed positions for four to six items, a linear semantics tree, and a list fallback when text scaling exceeds 130%. Test empty, loading, warning, partial-image, and eight-item states. The visual idea only counts if those states still feel deliberate.</p>
+        </div>
+      </aside>
+    </section>
+
+    <footer><span>Clothpicker outfits concept study</span><span>Self-contained HTML · no external assets or scripts</span></footer>
+  </div>
+</body>
+</html>

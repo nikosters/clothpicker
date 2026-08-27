@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Five new Clothpicker outfit concepts branching from Outfit Orbit and The Daily Issue.">
+  <title>Clothpicker outfits, five branches from Orbit and Issue</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #191816;
+      --paper: #f2eee4;
+      --red: #ff4c2f;
+      --blue: #5c78ff;
+      --acid: #dfff48;
+      --rule: rgba(25, 24, 22, .19);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.45;
+    }
+
+    button { font: inherit; cursor: default; }
+    a { color: inherit; }
+    svg { display: block; }
+    .page { width: min(1500px, 100%); margin: 0 auto; overflow: hidden; }
+
+    .masthead {
+      min-height: 92vh;
+      padding: 28px clamp(22px, 5vw, 78px) 62px;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      background:
+        radial-gradient(circle at 80% 19%, rgba(92,120,255,.19), transparent 28rem),
+        radial-gradient(circle at 18% 79%, rgba(255,76,47,.12), transparent 24rem),
+        #f5f1e7;
+      border-bottom: 1px solid var(--ink);
+    }
+
+    .topline {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .title-grid {
+      align-self: center;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 22px;
+      align-items: center;
+      padding: 70px 0;
+    }
+
+    .title-grid h1 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(64px, 11vw, 165px);
+      font-weight: 400;
+      line-height: .78;
+      letter-spacing: -.075em;
+    }
+
+    .title-grid h1:last-child { text-align: right; font-style: italic; color: var(--red); }
+    .cross {
+      width: clamp(52px, 7vw, 98px);
+      aspect-ratio: 1;
+      position: relative;
+      border: 1px solid var(--ink);
+      border-radius: 50%;
+    }
+
+    .cross::before, .cross::after { content: ""; position: absolute; left: 50%; top: 50%; background: var(--ink); transform: translate(-50%, -50%); }
+    .cross::before { width: 62%; height: 1px; }
+    .cross::after { width: 1px; height: 62%; }
+    .cross i { position: absolute; width: 9px; height: 9px; left: 50%; top: -5px; border-radius: 50%; background: var(--blue); transform: translateX(-50%); }
+
+    .mastfoot {
+      display: grid;
+      grid-template-columns: minmax(0, .8fr) minmax(280px, .55fr);
+      gap: clamp(30px, 8vw, 130px);
+      align-items: end;
+    }
+
+    .mastfoot p { margin: 0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 3vw, 37px); line-height: 1.17; }
+    .mastfoot nav { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
+    .mastfoot a { padding: 8px 11px; border: 1px solid var(--ink); border-radius: 999px; font-size: 10px; font-weight: 760; text-decoration: none; text-transform: uppercase; }
+
+    .spectrum {
+      padding: 38px clamp(22px, 5vw, 78px);
+      display: grid;
+      grid-template-columns: 150px 1fr 150px;
+      gap: 22px;
+      align-items: center;
+      background: #191816;
+      color: #f5f1e7;
+    }
+
+    .spectrum > span { font: 11px ui-monospace, monospace; text-transform: uppercase; letter-spacing: .1em; }
+    .spectrum > span:last-child { text-align: right; }
+    .spectrum-line { height: 11px; position: relative; border-top: 1px solid #f5f1e7; }
+    .spectrum-line i { position: absolute; top: -6px; width: 11px; height: 11px; border: 1px solid #f5f1e7; border-radius: 50%; background: #191816; }
+    .spectrum-line i:nth-child(1) { left: 0; background: var(--blue); }
+    .spectrum-line i:nth-child(2) { left: 25%; }
+    .spectrum-line i:nth-child(3) { left: 50%; background: var(--acid); }
+    .spectrum-line i:nth-child(4) { left: 75%; }
+    .spectrum-line i:nth-child(5) { right: 0; background: var(--red); }
+
+    .concept {
+      min-height: 950px;
+      padding: 88px clamp(22px, 5vw, 78px);
+      display: grid;
+      grid-template-columns: minmax(320px, 510px) minmax(0, 1fr);
+      gap: clamp(42px, 8vw, 135px);
+      align-items: center;
+      border-bottom: 1px solid currentColor;
+      overflow: hidden;
+    }
+
+    .concept:nth-of-type(even) .copy { order: 2; }
+    .concept:nth-of-type(even) .stage { order: 1; }
+    .index { display: flex; align-items: center; gap: 13px; margin-bottom: 43px; font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .index b { width: 43px; height: 43px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; }
+    .ancestry { display: flex; align-items: center; gap: 6px; }
+    .ancestry i { display: block; width: 22px; height: 5px; background: currentColor; opacity: .16; }
+    .ancestry .on { opacity: 1; }
+    .copy h2 { margin: 0; max-width: 660px; font: 400 clamp(52px, 6.2vw, 94px)/.88 Georgia, "Times New Roman", serif; letter-spacing: -.06em; }
+    .copy h2 i { color: var(--red); }
+    .thesis { margin: 24px 0 34px; max-width: 630px; font-size: clamp(19px, 2vw, 28px); line-height: 1.3; }
+    .details { max-width: 660px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .detail { padding-top: 12px; border-top: 1px solid currentColor; }
+    .detail h3 { margin: 0 0 7px; font-size: 10px; letter-spacing: .13em; text-transform: uppercase; }
+    .detail p { margin: 0; font-size: 14px; line-height: 1.5; }
+
+    .stage { min-height: 810px; position: relative; display: grid; place-items: center; isolation: isolate; }
+    .stage::before { content: ""; position: absolute; z-index: -1; width: min(680px, 95%); aspect-ratio: 1; border-radius: 50%; background: rgba(255,255,255,.28); }
+    .phone { width: 390px; max-width: 100%; height: 790px; position: relative; overflow: hidden; border: 7px solid #141412; border-radius: 44px; background: white; box-shadow: 0 36px 80px rgba(15,14,12,.27); }
+    .phone::after { content: ""; position: absolute; z-index: 30; left: 50%; top: 10px; width: 90px; height: 23px; border-radius: 14px; background: #141412; transform: translateX(-50%); }
+    .status { height: 50px; padding: 13px 19px 0; display: flex; justify-content: space-between; align-items: flex-start; position: relative; z-index: 8; font-size: 10px; font-weight: 750; }
+    .dots { display: flex; gap: 4px; align-items: center; }
+    .dots i { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+    .dots i:last-child { width: 13px; border-radius: 3px; }
+    .garment { width: 100%; height: 100%; }
+    .garment use { stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+    /* 01 Eclipse issue */
+    .eclipse { background: #c9d3ff; color: #16162a; }
+    .eclipse .stage::before { background: repeating-radial-gradient(circle, transparent 0 76px, rgba(22,22,42,.15) 77px 78px); }
+    .eclipse-phone { background: #111124; color: #f5f0e7; }
+    .eclipse-head { padding: 7px 18px 0; display: flex; justify-content: space-between; align-items: start; position: relative; z-index: 4; }
+    .eclipse-head h3 { margin: 0; max-width: 210px; font: 400 39px/.82 Georgia, serif; letter-spacing: -.06em; }
+    .eclipse-head h3 i { color: #ff6850; }
+    .eclipse-head small { padding-top: 4px; color: #a3a1b6; font: 8px ui-monospace, monospace; text-align: right; text-transform: uppercase; }
+    .eclipse-canvas { height: 552px; position: relative; }
+    .eclipse-disc { position: absolute; left: 50%; top: 50%; width: 258px; height: 258px; border-radius: 50%; background: radial-gradient(circle at 34% 27%, #313064, #161629 60%); border: 1px solid rgba(255,255,255,.22); transform: translate(-50%,-50%); box-shadow: 0 0 70px rgba(91,104,255,.37); }
+    .eclipse-disc::before, .eclipse-disc::after { content: ""; position: absolute; border: 1px solid rgba(255,255,255,.18); border-radius: 50%; }
+    .eclipse-disc::before { inset: -43px; }
+    .eclipse-disc::after { inset: 49px; border-style: dashed; }
+    .cover-type { position: absolute; z-index: 3; left: 50%; top: 50%; width: 185px; text-align: center; transform: translate(-50%,-50%); }
+    .cover-type b { display: block; font: italic 27px/.9 Georgia, serif; }
+    .cover-type span { display: block; margin-top: 9px; color: #b8b5c9; font: 8px ui-monospace, monospace; letter-spacing: .12em; text-transform: uppercase; }
+    .e-piece { position: absolute; z-index: 5; width: 77px; height: 96px; padding: 7px; border: 1px solid rgba(255,255,255,.27); background: #f3eee4; box-shadow: 7px 9px 0 rgba(0,0,0,.25); color: #272735; }
+    .e-piece::after { content: attr(data-n); position: absolute; right: 4px; top: 3px; color: #111124; font: 7px ui-monospace, monospace; }
+    .e1 { left: 31px; top: 61px; transform: rotate(-10deg); color: #536cff; }
+    .e2 { right: 24px; top: 105px; transform: rotate(8deg); color: #ff583a; }
+    .e3 { left: 44px; bottom: 58px; transform: rotate(6deg); color: #26262e; }
+    .e4 { right: 44px; bottom: 42px; width: 91px; height: 68px; transform: rotate(-8deg); color: #bdff4a; }
+    .eclipse-note { position: absolute; z-index: 6; left: 12px; top: 220px; width: 93px; padding: 7px; border: 1px solid #ff6850; color: #ff806c; font: italic 10px Georgia, serif; transform: rotate(-5deg); }
+    .eclipse-actions { margin: 0 17px; display: grid; grid-template-columns: 1fr 49px; gap: 8px; }
+    .eclipse-actions button { height: 49px; border: 1px solid rgba(255,255,255,.35); border-radius: 25px; color: inherit; background: transparent; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .eclipse-actions button:first-child { background: #ff583a; border-color: #ff583a; }
+    .eclipse-actions button:last-child { font-size: 18px; }
+    .eclipse-nav { position: absolute; left: 18px; right: 18px; bottom: 15px; display: flex; justify-content: space-between; color: #817f93; font-size: 8px; text-transform: uppercase; }
+    .eclipse-nav .active { color: #f5f0e7; border-bottom: 1px solid #ff583a; }
+
+    /* 02 Paper turntable */
+    .turntable { background: #ff6544; color: #27180f; }
+    .turntable .stage::before { border-radius: 0; background: repeating-linear-gradient(45deg, rgba(39,24,15,.13) 0 1px, transparent 1px 17px); transform: rotate(7deg); }
+    .turntable-phone { background: #f3eedf; color: #231b15; border-radius: 13px; border-width: 4px; }
+    .turntable-phone::after { display: none; }
+    .turntable-phone .status { height: 37px; padding-top: 9px; }
+    .turn-head { margin: 0 15px; padding: 7px 0; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #231b15; border-bottom: 1px solid #231b15; }
+    .turn-head h3 { margin: 0; font: 26px Georgia, serif; letter-spacing: -.05em; }
+    .turn-head span { font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .dial-wrap { height: 548px; position: relative; overflow: hidden; }
+    .dial { position: absolute; left: 50%; top: 48%; width: 342px; height: 342px; border: 2px solid #231b15; border-radius: 50%; background: #e9e1cd; transform: translate(-50%,-50%); box-shadow: 7px 8px 0 rgba(35,27,21,.2); }
+    .dial::before, .dial::after { content: ""; position: absolute; border: 1px solid #231b15; border-radius: 50%; }
+    .dial::before { inset: 47px; border-style: dashed; }
+    .dial::after { inset: 111px; background: #ff6544; }
+    .dial-center { position: absolute; z-index: 4; left: 50%; top: 48%; width: 93px; height: 93px; display: grid; place-items: center; border-radius: 50%; transform: translate(-50%,-50%); text-align: center; font: 10px ui-monospace, monospace; text-transform: uppercase; }
+    .dial-center b { display: block; margin-top: 2px; font-size: 21px; }
+    .pin { position: absolute; z-index: 5; width: 100px; height: 121px; padding: 9px; background: #fbf8ef; border: 1px solid #231b15; color: #231b15; box-shadow: 5px 6px 0 rgba(35,27,21,.22); }
+    .pin::before { content: ""; position: absolute; z-index: 5; left: 50%; top: -7px; width: 13px; height: 13px; border: 1px solid #231b15; border-radius: 50%; background: var(--acid); transform: translateX(-50%); }
+    .pin::after { content: attr(data-label); position: absolute; left: 5px; bottom: 3px; font: 7px ui-monospace, monospace; text-transform: uppercase; }
+    .pin1 { left: 14px; top: 61px; transform: rotate(-8deg); color: #5470ff; }
+    .pin2 { right: 9px; top: 144px; transform: rotate(7deg); color: #242321; }
+    .pin3 { left: 53px; bottom: 34px; transform: rotate(4deg); color: #ff6544; }
+    .pin4 { right: 49px; bottom: 12px; width: 113px; height: 87px; transform: rotate(-7deg); color: #9a8158; }
+    .turn-instruction { margin: 0 16px 10px; display: flex; justify-content: space-between; align-items: center; font: 9px ui-monospace, monospace; text-transform: uppercase; }
+    .turn-instruction b { font: italic 14px Georgia, serif; text-transform: none; }
+    .turn-action { margin: 0 15px; width: calc(100% - 30px); height: 48px; border: 1px solid #231b15; background: #dfff48; box-shadow: 4px 4px 0 #231b15; font-size: 10px; font-weight: 900; text-transform: uppercase; }
+    .turn-nav { position: absolute; left: 15px; right: 15px; bottom: 13px; display: flex; justify-content: space-between; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .turn-nav .active { background: #231b15; color: #f3eedf; padding: 2px 5px; }
+
+    /* 03 Constellation archive */
+    .archive { background: #242238; color: #f1ecdf; }
+    .archive .stage::before { background: radial-gradient(circle, rgba(223,255,72,.12), transparent 62%), repeating-radial-gradient(circle, transparent 0 65px, rgba(255,255,255,.08) 66px 67px); }
+    .archive-phone { background: #151426; color: #f2ede0; }
+    .archive-head { padding: 5px 18px 8px; display: flex; justify-content: space-between; align-items: end; }
+    .archive-head h3 { margin: 0; font: 31px Georgia, serif; letter-spacing: -.055em; }
+    .archive-head span { color: #918fa3; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .archive-space { height: 571px; position: relative; perspective: 700px; }
+    .archive-space::before { content: ""; position: absolute; left: 50%; top: 48%; width: 286px; height: 286px; border: 1px dashed rgba(255,255,255,.14); border-radius: 50%; transform: translate(-50%,-50%); }
+    .issue-card { position: absolute; width: 151px; height: 205px; padding: 10px; border: 1px solid rgba(255,255,255,.45); background: #eae4d6; color: #1f1e1b; box-shadow: 0 14px 28px rgba(0,0,0,.35); }
+    .issue-card h4 { margin: 0; font: italic 20px/.88 Georgia, serif; letter-spacing: -.04em; }
+    .issue-card small { display: block; margin-top: 5px; font: 7px ui-monospace, monospace; text-transform: uppercase; }
+    .issue-art { height: 130px; margin-top: 4px; position: relative; border-top: 1px solid currentColor; overflow: hidden; }
+    .issue-art svg { position: absolute; }
+    .issue-main { z-index: 5; left: 50%; top: 48%; transform: translate(-50%,-50%) rotate(-2deg); }
+    .issue-main .issue-art svg:first-child { width: 73px; height: 93px; left: 12px; top: 8px; color: #596eff; }
+    .issue-main .issue-art svg:last-child { width: 69px; height: 87px; right: 6px; bottom: 0; color: #ff583a; }
+    .issue-left { left: -68px; top: 129px; transform: rotateY(32deg) rotate(-8deg); opacity: .7; }
+    .issue-left .issue-art svg { width: 88px; height: 111px; left: 21px; top: 9px; color: #222; }
+    .issue-right { right: -69px; top: 110px; transform: rotateY(-32deg) rotate(9deg); opacity: .72; }
+    .issue-right .issue-art svg { width: 92px; height: 90px; left: 24px; top: 26px; color: #95744e; }
+    .archive-orbit { position: absolute; left: 50%; top: 48%; width: 336px; height: 336px; border: 1px solid rgba(223,255,72,.4); border-radius: 50%; transform: translate(-50%,-50%) rotate(-12deg); }
+    .archive-orbit i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--acid); }
+    .archive-orbit i:first-child { left: 16px; top: 59px; }
+    .archive-orbit i:last-child { right: 14px; bottom: 57px; background: #ff583a; }
+    .archive-caption { position: absolute; left: 50%; bottom: 34px; width: 250px; transform: translateX(-50%); text-align: center; }
+    .archive-caption b { display: block; font: italic 16px Georgia, serif; }
+    .archive-caption span { display: block; margin-top: 5px; color: #9290a5; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .archive-actions { margin: 0 17px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .archive-actions button { height: 46px; border: 1px solid rgba(255,255,255,.28); color: inherit; background: transparent; font-size: 8px; text-transform: uppercase; }
+    .archive-actions button:first-child { background: #f2ede0; color: #151426; }
+    .archive-nav { position: absolute; left: 18px; right: 18px; bottom: 13px; display: flex; justify-content: space-between; color: #777588; font-size: 8px; text-transform: uppercase; }
+    .archive-nav .active { color: var(--acid); }
+
+    /* 04 Foldout week */
+    .foldout { background: #dfff48; color: #171814; }
+    .foldout .stage::before { border-radius: 0; background: #6f78ff; transform: rotate(-7deg); }
+    .fold-phone { background: #f5f0e5; color: #171814; border-radius: 10px; border-width: 4px; }
+    .fold-phone::after { display: none; }
+    .fold-phone .status { height: 37px; padding-top: 9px; }
+    .fold-head { margin: 0 13px; padding: 6px 0 8px; display: flex; justify-content: space-between; align-items: end; border-bottom: 2px solid #171814; }
+    .fold-head h3 { margin: 0; font: 29px Georgia, serif; letter-spacing: -.06em; }
+    .fold-head span { font: 8px ui-monospace, monospace; text-align: right; text-transform: uppercase; }
+    .folds { height: 571px; margin: 11px 12px 0; display: grid; grid-template-columns: 1.45fr .72fr .72fr .72fr .72fr; border: 1px solid #171814; box-shadow: 5px 6px 0 #171814; overflow: hidden; }
+    .fold { position: relative; padding: 8px 5px; border-right: 1px solid #171814; background: #eae4d8; overflow: hidden; transition: none; }
+    .fold:last-child { border-right: 0; }
+    .fold:nth-child(even) { background: #d5cffb; }
+    .fold.active { background: #ff6040; }
+    .fold-day { display: block; font: 8px ui-monospace, monospace; text-transform: uppercase; writing-mode: vertical-rl; }
+    .fold.active .fold-day { writing-mode: horizontal-tb; font-weight: 800; }
+    .fold-date { position: absolute; right: 5px; top: 5px; font: 19px Georgia, serif; }
+    .fold-weather { position: absolute; left: 6px; bottom: 7px; font: 7px ui-monospace, monospace; text-transform: uppercase; writing-mode: vertical-rl; }
+    .fold-look { display: none; position: absolute; inset: 40px 7px 45px; }
+    .fold.active .fold-look { display: block; }
+    .fold-look svg { position: absolute; filter: drop-shadow(3px 4px 0 rgba(23,24,20,.2)); }
+    .fold-look svg:nth-child(1) { width: 99px; height: 130px; left: 3px; top: 7px; color: #f0ede4; transform: rotate(-4deg); }
+    .fold-look svg:nth-child(2) { width: 100px; height: 151px; right: -2px; top: 130px; color: #232429; transform: rotate(4deg); }
+    .fold-look svg:nth-child(3) { width: 111px; height: 77px; left: 5px; bottom: 10px; color: #dfff48; transform: rotate(-5deg); }
+    .fold-note { position: absolute; left: 9px; bottom: 8px; width: 95px; font: italic 11px Georgia, serif; line-height: 1.1; }
+    .fold-actions { margin: 13px 13px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .fold-actions button { height: 45px; border: 1px solid #171814; background: transparent; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .fold-actions button:first-child { background: #171814; color: #f5f0e5; }
+    .fold-nav { position: absolute; left: 14px; right: 14px; bottom: 13px; display: flex; justify-content: space-between; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .fold-nav .active { background: #dfff48; padding: 2px 4px; }
+
+    /* 05 Red thread */
+    .thread { background: #eee9dd; color: #211f1b; }
+    .thread .stage::before { border-radius: 0; background: repeating-linear-gradient(0deg, transparent 0 23px, rgba(33,31,27,.11) 24px), repeating-linear-gradient(90deg, transparent 0 23px, rgba(33,31,27,.11) 24px); transform: rotate(4deg); }
+    .thread-phone { background: #ede7da; color: #211f1b; border-radius: 7px; border-width: 4px; }
+    .thread-phone::after { display: none; }
+    .thread-phone .status { height: 36px; padding-top: 8px; }
+    .thread-head { margin: 0 15px; padding: 7px 0; display: flex; justify-content: space-between; border-top: 1px solid #211f1b; border-bottom: 1px solid #211f1b; }
+    .thread-head h3 { margin: 0; font: italic 26px Georgia, serif; }
+    .thread-head span { font: 8px ui-monospace, monospace; text-align: right; text-transform: uppercase; }
+    .board { height: 577px; margin: 7px 10px 0; position: relative; overflow: hidden; }
+    .redline { position: absolute; z-index: 1; height: 1px; background: #ff3f2d; transform-origin: left center; }
+    .line1 { width: 177px; left: 85px; top: 132px; transform: rotate(26deg); }
+    .line2 { width: 164px; left: 180px; top: 204px; transform: rotate(101deg); }
+    .line3 { width: 173px; left: 91px; top: 386px; transform: rotate(-33deg); }
+    .line4 { width: 128px; left: 185px; top: 319px; transform: rotate(42deg); }
+    .thread-card { position: absolute; z-index: 3; padding: 7px; border: 1px solid #211f1b; background: #faf7ef; box-shadow: 4px 5px 0 rgba(33,31,27,.17); }
+    .thread-card::before { content: ""; position: absolute; z-index: 5; left: 50%; top: -6px; width: 11px; height: 11px; border: 1px solid #211f1b; border-radius: 50%; background: #ff3f2d; transform: translateX(-50%); }
+    .thread-card::after { content: attr(data-label); position: absolute; padding: 2px 4px; background: #211f1b; color: #faf7ef; font: 7px ui-monospace, monospace; white-space: nowrap; text-transform: uppercase; }
+    .tc1 { width: 124px; height: 142px; left: 6px; top: 25px; color: #566df1; transform: rotate(-6deg); }
+    .tc1::after { right: -15px; bottom: -8px; }
+    .tc2 { width: 118px; height: 167px; right: 4px; top: 111px; color: #262526; transform: rotate(5deg); }
+    .tc2::after { left: -13px; bottom: 9px; }
+    .tc3 { width: 125px; height: 112px; left: 17px; bottom: 88px; color: #ff4c2f; transform: rotate(7deg); }
+    .tc3::after { right: -10px; top: -8px; }
+    .tc4 { width: 105px; height: 121px; right: 21px; bottom: 31px; color: #bfa475; transform: rotate(-8deg); }
+    .tc4::after { left: -8px; bottom: -7px; }
+    .thread-center { position: absolute; z-index: 5; left: 50%; top: 50%; width: 95px; padding: 9px; border: 1px solid #ff3f2d; background: #ede7da; transform: translate(-50%,-50%) rotate(-3deg); font: italic 12px/1.12 Georgia, serif; text-align: center; }
+    .thread-center b { display: block; margin-top: 4px; color: #ff3f2d; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .thread-actions { margin: 0 15px; display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .thread-actions button { height: 45px; border: 1px solid #211f1b; background: transparent; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .thread-actions button:first-child { background: #ff4c2f; color: #fff8ed; }
+    .thread-nav { position: absolute; left: 15px; right: 15px; bottom: 12px; display: flex; justify-content: space-between; font: 8px ui-monospace, monospace; text-transform: uppercase; }
+    .thread-nav .active { border-bottom: 2px solid #ff4c2f; }
+
+    .verdict { padding: 92px clamp(22px, 5vw, 78px) 110px; background: #f8f4ea; }
+    .verdict-grid { display: grid; grid-template-columns: .7fr 1.3fr; gap: clamp(32px, 7vw, 100px); align-items: start; }
+    .verdict h2 { margin: 0; font: 400 clamp(50px, 7vw, 98px)/.88 Georgia, serif; letter-spacing: -.06em; }
+    .verdict-copy > p { margin: 0 0 30px; font: 24px/1.27 Georgia, serif; }
+    .rank { counter-reset: rank; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+    .rank li { counter-increment: rank; padding: 15px 0; display: grid; grid-template-columns: 34px 160px 1fr; gap: 13px; border-bottom: 1px solid var(--rule); font-size: 14px; }
+    .rank li::before { content: "0" counter(rank); font: 11px ui-monospace, monospace; }
+    .rank b { font-weight: 750; }
+    .build { margin-top: 58px; padding: 27px; display: grid; grid-template-columns: .55fr 1fr; gap: 30px; border: 1px solid var(--ink); background: var(--acid); }
+    .build h3 { margin: 0; font-size: 20px; }
+    .build p { margin: 0 0 12px; }
+    .build code { padding: 2px 5px; background: rgba(255,255,255,.6); }
+    footer { padding: 22px clamp(22px, 5vw, 78px); display: flex; justify-content: space-between; gap: 20px; background: #191816; color: #aaa79e; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
+
+    @media (max-width: 1000px) {
+      .concept, .verdict-grid { grid-template-columns: 1fr; }
+      .concept:nth-of-type(even) .copy, .concept:nth-of-type(even) .stage { order: initial; }
+      .stage { min-height: 830px; }
+      .title-grid { grid-template-columns: 1fr; }
+      .title-grid h1:last-child { text-align: left; }
+      .cross { margin-left: 42%; }
+      .mastfoot { grid-template-columns: 1fr; }
+      .mastfoot nav { justify-content: flex-start; }
+    }
+
+    @media (max-width: 640px) {
+      .masthead { min-height: auto; }
+      .topline span:last-child { display: none; }
+      .spectrum { grid-template-columns: 60px 1fr 60px; padding-left: 16px; padding-right: 16px; }
+      .concept { padding: 70px 16px; gap: 30px; }
+      .copy { padding: 0 6px; }
+      .details { grid-template-columns: 1fr; }
+      .phone { width: calc(100vw - 32px); max-width: 358px; }
+      .rank li { grid-template-columns: 28px 115px 1fr; }
+      .build { grid-template-columns: 1fr; }
+      footer { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <defs>
+      <symbol id="shirt" viewBox="0 0 100 120"><path fill="currentColor" d="M27 8 42 2h16l15 6 22 19-15 20-10-8v75H30V39l-10 8L5 27 27 8Z"/><path fill="none" d="M41 3c1 13 17 13 18 0M30 39l5-5m35 5-5-5"/></symbol>
+      <symbol id="jacket" viewBox="0 0 100 120"><path fill="currentColor" d="M27 7 42 1h16l15 6 21 17-13 24-11-8v75H30V40l-11 8L6 24 27 7Z"/><path fill="none" d="m42 2 8 22 8-22M50 24v90M32 68h13m10 0h13"/></symbol>
+      <symbol id="trouser" viewBox="0 0 100 120"><path fill="currentColor" d="M20 3h60l-5 112H54L50 49l-4 66H25L20 3Z"/><path fill="none" d="M22 16h56M50 3v46"/></symbol>
+      <symbol id="shoe" viewBox="0 0 120 80"><path fill="currentColor" d="M7 42c18 1 31-12 42-28l19 9c5 17 20 20 43 26 8 2 9 13 1 18-8 5-80 3-98 0-13-2-17-15-7-25Z"/><path fill="none" d="M11 51c32 8 70 9 106 4M58 25l13-3m-7 9 13-2"/></symbol>
+      <symbol id="bag" viewBox="0 0 100 110"><path fill="currentColor" d="M13 35h74l8 68H5l8-68Z"/><path fill="none" d="M31 41C27 9 73 9 69 41M10 56h80"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="page">
+    <header class="masthead">
+      <div class="topline"><span>Clothpicker / outfits study 02</span><span>Five descendants of the two selected directions</span></div>
+      <div class="title-grid"><h1>Orbit</h1><span class="cross"><i></i></span><h1>Issue</h1></div>
+      <div class="mastfoot">
+        <p>Five new directions built from the movement of Outfit Orbit and the graphic confidence of The Daily Issue.</p>
+        <nav aria-label="Jump to a concept"><a href="#eclipse">Eclipse</a><a href="#turntable">Turntable</a><a href="#archive">Archive</a><a href="#foldout">Foldout</a><a href="#thread">Thread</a></nav>
+      </div>
+    </header>
+
+    <div class="spectrum" aria-label="Concept spectrum from Orbit to Issue"><span>More Orbit</span><div class="spectrum-line"><i></i><i></i><i></i><i></i><i></i></div><span>More Issue</span></div>
+
+    <main>
+      <section class="concept eclipse" id="eclipse" aria-labelledby="eclipse-title">
+        <div class="copy">
+          <div class="index"><b>01</b><span>80% Orbit</span><span class="ancestry"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span>20% Issue</span></div>
+          <h2 id="eclipse-title">The eclipse <i>issue</i></h2>
+          <p class="thesis">Orbit grows up. Clothes still circle a prompt, but the result reads like a finished cover instead of a control panel.</p>
+          <div class="details"><article class="detail"><h3>What changed</h3><p>The center now holds the outfit title and brief. Loose garment cards sit on orbital tracks, with issue numbers and handwritten notes adding editorial texture.</p></article><article class="detail"><h3>Main action</h3><p>Tap the circular arrow to remix unlocked pieces. Save the finished arrangement as a cover in the outfit archive.</p></article><article class="detail"><h3>Why it works</h3><p>This keeps the favorite interaction from concept 1 and gives every result the sense of authorship that made concept 3 appealing.</p></article><article class="detail"><h3>Watch out</h3><p>Keep titles short and let the center expand. A generated rationale cannot compete with the clothes on this screen.</p></article></div>
+        </div>
+        <div class="stage" aria-label="Mobile mockup of The eclipse issue">
+          <div class="phone eclipse-phone"><div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div><div class="eclipse-head"><h3>After dark, <i>before dinner.</i></h3><small>Issue 08<br>27 Aug</small></div><div class="eclipse-canvas"><div class="eclipse-disc"></div><div class="cover-type"><b>Soft armor</b><span>date · 14° · contrast</span></div><div class="e-piece e1" data-n="01"><svg class="garment" viewBox="0 0 100 120"><use href="#jacket"/></svg></div><div class="e-piece e2" data-n="02"><svg class="garment" viewBox="0 0 100 120"><use href="#shirt"/></svg></div><div class="e-piece e3" data-n="03"><svg class="garment" viewBox="0 0 100 120"><use href="#trouser"/></svg></div><div class="e-piece e4" data-n="04"><svg class="garment" viewBox="0 0 120 80"><use href="#shoe"/></svg></div><div class="eclipse-note">Keep the jacket. Let the rest misbehave.</div></div><div class="eclipse-actions"><button>Save as issue</button><button aria-label="Remix outfit">↻</button></div><nav class="eclipse-nav" aria-label="Outfit sections"><span class="active">Create</span><span>Issues</span><span>Week</span><span>Pack</span></nav></div>
+        </div>
+      </section>
+
+      <section class="concept turntable" id="turntable" aria-labelledby="turntable-title">
+        <div class="copy">
+          <div class="index"><b>02</b><span>65% Orbit</span><span class="ancestry"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span>35% Issue</span></div>
+          <h2 id="turntable-title">Paper <i>turntable</i></h2>
+          <p class="thesis">A tactile styling board. Garment cutouts ride a printed wheel, and every quarter turn asks for a different interpretation.</p>
+          <div class="details"><article class="detail"><h3>What changed</h3><p>The orbit becomes a physical-looking dial with pins, labels, shadows, and imperfect angles. It feels more studio desk than outer space.</p></article><article class="detail"><h3>Main action</h3><p>Rotate the board to change one layer at a time. Pin a garment to preserve it through the next turn.</p></article><article class="detail"><h3>Why it works</h3><p>Clothing cutouts already have irregular edges. This direction treats that inconsistency as part of the material instead of trying to hide it.</p></article><article class="detail"><h3>Watch out</h3><p>Use a simple drag gesture with clear buttons as a fallback. The dial should feel tactile without becoming a dexterity test.</p></article></div>
+        </div>
+        <div class="stage" aria-label="Mobile mockup of Paper turntable">
+          <div class="phone turntable-phone"><div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div><div class="turn-head"><h3>Turn a look</h3><span>Studio board 14<br>mild · office</span></div><div class="dial-wrap"><div class="dial"></div><div class="dial-center">Turn<br><b>¼</b></div><div class="pin pin1" data-label="pin layer"><svg class="garment" viewBox="0 0 100 120"><use href="#jacket"/></svg></div><div class="pin pin2" data-label="swap bottom"><svg class="garment" viewBox="0 0 100 120"><use href="#trouser"/></svg></div><div class="pin pin3" data-label="pin accent"><svg class="garment" viewBox="0 0 100 110"><use href="#bag"/></svg></div><div class="pin pin4" data-label="swap finish"><svg class="garment" viewBox="0 0 120 80"><use href="#shoe"/></svg></div></div><div class="turn-instruction"><span>Drag the paper wheel</span><b>One good surprise, please.</b></div><button class="turn-action">Turn another quarter</button><nav class="turn-nav" aria-label="Outfit sections"><span class="active">Board</span><span>Saved</span><span>Plan</span><span>Pack</span></nav></div>
+        </div>
+      </section>
+
+      <section class="concept archive" id="archive" aria-labelledby="archive-title">
+        <div class="copy">
+          <div class="index"><b>03</b><span>50% Orbit</span><span class="ancestry"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span>50% Issue</span></div>
+          <h2 id="archive-title">Constellation <i>archive</i></h2>
+          <p class="thesis">Saved looks become collectible issues floating in a personal constellation. Recency, season, and wear history decide what drifts close.</p>
+          <div class="details"><article class="detail"><h3>What changed</h3><p>The orbit now organizes complete outfits, not individual garments. The current cover sits in front while older looks recede around it.</p></article><article class="detail"><h3>Main action</h3><p>Swipe through covers or pinch into a map of the full archive. Tap a small star to jump to rarely worn, recent, or seasonal looks.</p></article><article class="detail"><h3>Why it works</h3><p>This gives the Saved tab a memorable form without forcing the unusual layout onto generation, planning, and packing.</p></article><article class="detail"><h3>Watch out</h3><p>Always offer a sortable grid. The constellation is for browsing and rediscovery, not finding a named outfit under pressure.</p></article></div>
+        </div>
+        <div class="stage" aria-label="Mobile mockup of Constellation archive">
+          <div class="phone archive-phone"><div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div><div class="archive-head"><h3>Your issues</h3><span>46 saved · 9 worn this month</span></div><div class="archive-space"><div class="archive-orbit"><i></i><i></i></div><article class="issue-card issue-left"><h4>Good grey.</h4><small>Issue 039 · 2 wears</small><div class="issue-art"><svg class="garment" viewBox="0 0 100 120"><use href="#jacket"/></svg></div></article><article class="issue-card issue-main"><h4>Cobalt after six.</h4><small>Issue 042 · unworn</small><div class="issue-art"><svg class="garment" viewBox="0 0 100 120"><use href="#shirt"/></svg><svg class="garment" viewBox="0 0 120 80"><use href="#shoe"/></svg></div></article><article class="issue-card issue-right"><h4>Quiet utility.</h4><small>Issue 036 · 4 wears</small><div class="issue-art"><svg class="garment" viewBox="0 0 100 110"><use href="#bag"/></svg></div></article><div class="archive-caption"><b>Next in your orbit</b><span>Saved 12 days ago · still unworn</span></div></div><div class="archive-actions"><button>Open issue 042</button><button>View as grid</button></div><nav class="archive-nav" aria-label="Outfit sections"><span>Create</span><span class="active">Archive</span><span>Week</span><span>Pack</span></nav></div>
+        </div>
+      </section>
+
+      <section class="concept foldout" id="foldout" aria-labelledby="foldout-title">
+        <div class="copy">
+          <div class="index"><b>04</b><span>35% Orbit</span><span class="ancestry"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span>65% Issue</span></div>
+          <h2 id="foldout-title">The weekly <i>foldout</i></h2>
+          <p class="thesis">The planner becomes an accordion magazine. Pull one day open, then let the rest of the week stay folded at the edge.</p>
+          <div class="details"><article class="detail"><h3>What changed</h3><p>Movement comes from folding rather than orbiting. Each day has a narrow cover spine and one expanded editorial layout.</p></article><article class="detail"><h3>Main action</h3><p>Tap a day to unfold it. Drag a saved outfit between days or ask Clothpicker to fill the remaining empty folds.</p></article><article class="detail"><h3>Why it works</h3><p>It gives planning a visual rhythm and makes a seven-day wardrobe feel like one object instead of a list of unrelated cards.</p></article><article class="detail"><h3>Watch out</h3><p>Five weekday folds fit. Seven do not. Weekend plans should tuck behind Friday or switch to a horizontally scrolling spread.</p></article></div>
+        </div>
+        <div class="stage" aria-label="Mobile mockup of The weekly foldout">
+          <div class="phone fold-phone"><div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div><div class="fold-head"><h3>The week in clothes</h3><span>26 to 30 Aug<br>Moscow</span></div><div class="folds"><div class="fold active"><span class="fold-day">Wednesday</span><span class="fold-date">26</span><div class="fold-look"><svg class="garment" viewBox="0 0 100 120"><use href="#jacket"/></svg><svg class="garment" viewBox="0 0 100 120"><use href="#trouser"/></svg><svg class="garment" viewBox="0 0 120 80"><use href="#shoe"/></svg></div><p class="fold-note">Cloudy. Coat off after lunch.</p></div><div class="fold"><span class="fold-day">Thursday</span><span class="fold-date">27</span><span class="fold-weather">16° · rain</span></div><div class="fold"><span class="fold-day">Friday</span><span class="fold-date">28</span><span class="fold-weather">18° · clear</span></div><div class="fold"><span class="fold-day">Saturday</span><span class="fold-date">29</span><span class="fold-weather">14° · wind</span></div><div class="fold"><span class="fold-day">Sunday</span><span class="fold-date">30</span><span class="fold-weather">17° · clear</span></div></div><div class="fold-actions"><button>Wear Wednesday</button><button>Fill empty days</button></div><nav class="fold-nav" aria-label="Outfit sections"><span>Create</span><span>Issues</span><span class="active">Foldout</span><span>Pack</span></nav></div>
+        </div>
+      </section>
+
+      <section class="concept thread" id="thread" aria-labelledby="thread-title">
+        <div class="copy">
+          <div class="index"><b>05</b><span>20% Orbit</span><span class="ancestry"><i class="on"></i><i></i><i></i><i></i><i></i></span><span>80% Issue</span></div>
+          <h2 id="thread-title">The <i>red thread</i></h2>
+          <p class="thesis">An editorial evidence board. Clothes, notes, and model reasoning connect with literal red thread, turning generation into a visible argument.</p>
+          <div class="details"><article class="detail"><h3>What changed</h3><p>The circle disappears, but its relationships remain. Each line names why two garments belong together or where one item creates tension.</p></article><article class="detail"><h3>Main action</h3><p>Tap a connection to inspect color, warmth, formality, availability, or repetition. Cut that thread to ask for one targeted replacement.</p></article><article class="detail"><h3>Why it works</h3><p>This is the strangest branch and the most useful explanation of model output. It turns a rationale paragraph into specific links the user can challenge.</p></article><article class="detail"><h3>Watch out</h3><p>Do not manufacture certainty. Connections should quote wardrobe metadata or use plain labels such as model suggestion and user preference.</p></article></div>
+        </div>
+        <div class="stage" aria-label="Mobile mockup of The red thread">
+          <div class="phone thread-phone"><div class="status"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div><div class="thread-head"><h3>Why this works</h3><span>Look 028<br>4 connections</span></div><div class="board"><i class="redline line1"></i><i class="redline line2"></i><i class="redline line3"></i><i class="redline line4"></i><div class="thread-card tc1" data-label="same cool blue"><svg class="garment" viewBox="0 0 100 120"><use href="#shirt"/></svg></div><div class="thread-card tc2" data-label="balances volume"><svg class="garment" viewBox="0 0 100 120"><use href="#trouser"/></svg></div><div class="thread-card tc3" data-label="breaks the palette"><svg class="garment" viewBox="0 0 120 80"><use href="#shoe"/></svg></div><div class="thread-card tc4" data-label="repeat risk low"><svg class="garment" viewBox="0 0 100 110"><use href="#bag"/></svg></div><div class="thread-center">Sharp color. Soft proportions.<b>Model suggestion</b></div></div><div class="thread-actions"><button>Save the argument</button><button>Cut one thread</button></div><nav class="thread-nav" aria-label="Outfit sections"><span class="active">Board</span><span>Issues</span><span>Plan</span><span>Data</span></nav></div>
+        </div>
+      </section>
+    </main>
+
+    <section class="verdict" aria-labelledby="verdict-title">
+      <div class="verdict-grid"><h2 id="verdict-title">My read after branching</h2><div class="verdict-copy"><p>The Eclipse Issue is the strongest full-screen direction. It preserves the part of Orbit that felt alive, then uses editorial typography to make the result worth saving. Constellation Archive is the cleanest second move because it gives saved outfits their own memorable behavior.</p><ol class="rank"><li><b>Eclipse Issue</b><span>Best candidate for the new Generate screen.</span></li><li><b>Constellation Archive</b><span>Best companion for Saved outfits.</span></li><li><b>Paper Turntable</b><span>Best if the app should feel tactile and playful.</span></li><li><b>Weekly Foldout</b><span>Best planner direction, but narrower in scope.</span></li><li><b>Red Thread</b><span>Keep as an optional explanation mode.</span></li></ol></div></div>
+      <aside class="build"><h3>A practical first prototype</h3><div><p>Build Eclipse as a replacement for the current Generate tab in <code>lib/main.dart</code>. Reuse the existing generation request, item IDs, warning data, save action, and feedback flow. Add local locked-item state and three deterministic cover layouts for outfits containing three to six items.</p><p>After that, split Saved into the Constellation Archive. Keep a normal grid one tap away. Both views need linear TalkBack order, large-text fallbacks, and clear loading, empty, warning, and missing-image states.</p></div></aside>
+    </section>
+
+    <footer><span>Clothpicker outfits concept study 02</span><span>Five branches from Orbit and Issue · self-contained HTML</span></footer>
+  </div>
+</body>
+</html>

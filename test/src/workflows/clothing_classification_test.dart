@@ -24,7 +24,7 @@ void main() {
       imageUrl: 'data:image/png;base64,abc',
     );
 
-    expect(request['model'], 'gpt-5.5');
+    expect(request['model'], 'gpt-5.6-luna');
     expect(request['store'], isFalse);
     expect(request['tool_choice'], 'none');
     expect(request['reasoning'], {'effort': 'low'});

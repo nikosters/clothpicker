@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Clothpicker product and engineering plan</title>
+  <style>
+    :root {
+      --ink: #17211f;
+      --muted: #5f6f6b;
+      --paper: #f5f3ec;
+      --card: #fffdf8;
+      --line: #d9ded8;
+      --teal: #0f766e;
+      --teal-dark: #075a55;
+      --teal-soft: #dcefeb;
+      --amber: #a55d12;
+      --amber-soft: #fff0d6;
+      --red: #a13b36;
+      --red-soft: #fde8e6;
+      --blue: #315b82;
+      --blue-soft: #e5eef6;
+      --shadow: 0 12px 34px rgba(23, 33, 31, 0.08);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 92% 2%, rgba(15, 118, 110, 0.12), transparent 28rem),
+        var(--paper);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      line-height: 1.58;
+    }
+
+    a { color: var(--teal-dark); }
+
+    code {
+      padding: 0.08rem 0.3rem;
+      border-radius: 0.3rem;
+      background: #edf0eb;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font-size: 0.9em;
+    }
+
+    .page {
+      width: min(1160px, calc(100% - 32px));
+      margin: 0 auto;
+      padding: 28px 0 80px;
+    }
+
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(28px, 6vw, 70px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 24px;
+      color: #f7fffd;
+      background: linear-gradient(135deg, #123e3a 0%, #0f766e 70%, #159083 100%);
+      box-shadow: var(--shadow);
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      right: -110px;
+      top: -150px;
+      border: 54px solid rgba(255, 255, 255, 0.08);
+      border-radius: 50%;
+    }
+
+    .eyebrow {
+      margin: 0 0 10px;
+      color: #bfe8e2;
+      font-size: 0.78rem;
+      font-weight: 750;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+    }
+
+    h1, h2, h3, h4 { line-height: 1.18; }
+
+    h1 {
+      max-width: 820px;
+      margin: 0;
+      font-size: clamp(2.25rem, 6vw, 4.8rem);
+      letter-spacing: -0.055em;
+    }
+
+    .hero .lede {
+      max-width: 760px;
+      margin: 22px 0 0;
+      color: #d9f3ef;
+      font-size: clamp(1rem, 2vw, 1.24rem);
+    }
+
+    .hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 26px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 5px 11px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      color: #ecfffc;
+      background: rgba(0, 0, 0, 0.12);
+      font-size: 0.84rem;
+      font-weight: 650;
+    }
+
+    .notice {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 12px;
+      align-items: start;
+      margin: 20px 0 0;
+      padding: 16px 18px;
+      border: 1px solid #e7c98f;
+      border-radius: 14px;
+      background: var(--amber-soft);
+      color: #683a08;
+    }
+
+    .notice strong { display: block; }
+
+    .notice-mark {
+      display: grid;
+      width: 28px;
+      height: 28px;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--amber);
+      font-weight: 800;
+    }
+
+    nav {
+      position: sticky;
+      z-index: 5;
+      top: 12px;
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      margin: 20px 0;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: rgba(255, 253, 248, 0.92);
+      box-shadow: 0 7px 20px rgba(23, 33, 31, 0.06);
+      backdrop-filter: blur(10px);
+    }
+
+    nav a {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: var(--ink);
+      font-size: 0.86rem;
+      font-weight: 650;
+      text-decoration: none;
+    }
+
+    nav a:hover { background: var(--teal-soft); }
+
+    section {
+      margin-top: 20px;
+      padding: clamp(22px, 4vw, 42px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--card);
+      box-shadow: var(--shadow);
+    }
+
+    section > h2 {
+      margin: 0 0 8px;
+      font-size: clamp(1.55rem, 3vw, 2.35rem);
+      letter-spacing: -0.035em;
+    }
+
+    .section-intro {
+      max-width: 820px;
+      margin: 0 0 26px;
+      color: var(--muted);
+    }
+
+    .grid-2,
+    .grid-3,
+    .grid-4 {
+      display: grid;
+      gap: 14px;
+    }
+
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+    .card {
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fff;
+    }
+
+    .card h3,
+    .card h4 { margin: 0 0 8px; }
+
+    .card p { margin: 0; color: var(--muted); }
+
+    .metric {
+      margin-bottom: 7px;
+      color: var(--teal-dark);
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+    }
+
+    .tag {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .tag.p0 { color: #fff; background: var(--red); }
+    .tag.p1 { color: #72410c; background: var(--amber-soft); }
+    .tag.p2 { color: #254a6b; background: var(--blue-soft); }
+    .tag.base { color: #075a55; background: var(--teal-soft); }
+
+    .recommendation {
+      padding: 22px;
+      border-left: 5px solid var(--teal);
+      border-radius: 12px;
+      background: var(--teal-soft);
+    }
+
+    .recommendation h3 { margin: 0 0 8px; }
+    .recommendation p { margin: 0; color: #254f4b; }
+
+    ul, ol { padding-left: 1.25rem; }
+    li + li { margin-top: 0.42rem; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.93rem;
+    }
+
+    th,
+    td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 0.75rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    .table-wrap { overflow-x: auto; }
+
+    .release {
+      position: relative;
+      padding-top: 52px;
+    }
+
+    .release-number {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      color: var(--teal);
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .release ul { margin-bottom: 0; }
+
+    .status-line {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .status-line:last-child { border-bottom: 0; }
+
+    .status-dot {
+      flex: 0 0 auto;
+      width: 10px;
+      height: 10px;
+      margin-top: 7px;
+      border-radius: 50%;
+      background: var(--teal);
+    }
+
+    .status-line p { margin: 2px 0 0; color: var(--muted); }
+
+    .code-map {
+      overflow-x: auto;
+      margin: 0;
+      padding: 18px;
+      border-radius: 14px;
+      color: #e8faf7;
+      background: #172c29;
+      font: 0.85rem/1.6 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      white-space: pre;
+    }
+
+    .criteria {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .criteria li {
+      position: relative;
+      padding: 10px 10px 10px 34px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .criteria li:last-child { border-bottom: 0; }
+
+    .criteria li::before {
+      content: "";
+      position: absolute;
+      left: 7px;
+      top: 16px;
+      width: 12px;
+      height: 7px;
+      border-left: 2px solid var(--teal);
+      border-bottom: 2px solid var(--teal);
+      transform: rotate(-45deg);
+    }
+
+    .risk-high { background: var(--red-soft); }
+    .risk-medium { background: var(--amber-soft); }
+    .risk-low { background: var(--blue-soft); }
+
+    .decision {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.7fr) minmax(240px, 1.3fr);
+      gap: 18px;
+      padding: 17px 0;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .decision:last-child { border-bottom: 0; }
+    .decision h3 { margin: 0; font-size: 1rem; }
+    .decision p { margin: 0; color: var(--muted); }
+
+    footer {
+      padding: 28px 4px 0;
+      color: var(--muted);
+      font-size: 0.85rem;
+      text-align: center;
+    }
+
+    @media (max-width: 860px) {
+      .grid-3,
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 620px) {
+      .page { width: min(100% - 20px, 1160px); padding-top: 10px; }
+      .hero, section { border-radius: 16px; }
+      .grid-2,
+      .grid-3,
+      .grid-4 { grid-template-columns: 1fr; }
+      .decision { grid-template-columns: 1fr; gap: 6px; }
+      th, td { min-width: 150px; }
+      nav { top: 6px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .page { width: 100%; padding: 0; }
+      nav { display: none; }
+      .hero, section { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <p class="eyebrow">Product and engineering plan</p>
+      <h1>Make Clothpicker useful every morning</h1>
+      <p class="lede">
+        The next release should finish the wardrobe and outfit loops that already
+        exist in the code. After that, Clothpicker can earn repeat use through wear
+        tracking, planning, and better suggestions. This plan favors local data and
+        small releases over a broad social or shopping product.
+      </p>
+      <div class="hero-meta">
+        <span class="pill">Prepared 22 August 2026</span>
+        <span class="pill">Android first</span>
+        <span class="pill">Local first</span>
+        <span class="pill">Planning only</span>
+      </div>
+    </header>
+
+    <div class="notice" role="note">
+      <span class="notice-mark">!</span>
+      <div>
+        <strong>No implementation is authorized by this document.</strong>
+        The plan describes proposed work, ordering, and acceptance checks. Code and
+        schema changes should wait for explicit approval.
+      </div>
+    </div>
+
+    <nav aria-label="Plan sections">
+      <a href="#snapshot">Snapshot</a>
+      <a href="#direction">Direction</a>
+      <a href="#priorities">Priorities</a>
+      <a href="#releases">Releases</a>
+      <a href="#engineering">Engineering</a>
+      <a href="#data">Data</a>
+      <a href="#quality">Quality</a>
+      <a href="#risks">Risks</a>
+      <a href="#decisions">Decisions</a>
+    </nav>
+
+    <section id="snapshot">
+      <h2>Where the app is now</h2>
+      <p class="section-intro">
+        Clothpicker has a solid local base. The code can add and classify clothing,
+        store images in app-owned storage, generate outfits with Codex, and persist
+        outfits in SQLite. Several useful paths stop just before the user gets the
+        full benefit.
+      </p>
+
+      <div class="grid-4">
+        <article class="card">
+          <div class="metric">5</div>
+          <h3>App routes</h3>
+          <p>Wardrobe, add clothing, clothing detail, outfit builder, and settings.</p>
+        </article>
+        <article class="card">
+          <div class="metric">2</div>
+          <h3>Local tables</h3>
+          <p>Clothing and outfits live in Drift. The current schema version is 2.</p>
+        </article>
+        <article class="card">
+          <div class="metric">3</div>
+          <h3>AI workflows</h3>
+          <p>Classification, outfit generation, and background removal use Codex.</p>
+        </article>
+        <article class="card">
+          <div class="metric">1</div>
+          <h3>Main UI file</h3>
+          <p>Most screens and widgets still share <code>lib/main.dart</code>.</p>
+        </article>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <article class="card">
+          <span class="tag base">Already working</span>
+          <h3>Good foundations</h3>
+          <ul>
+            <li>Local SQLite storage with migration support</li>
+            <li>Permanent storage and cleanup for wardrobe images</li>
+            <li>Secure OAuth token storage and refresh handling</li>
+            <li>Structured Codex responses with local item validation</li>
+            <li>Tests for auth, inference parsing, data, and workflows</li>
+          </ul>
+        </article>
+        <article class="card">
+          <span class="tag p0">Loops to finish</span>
+          <h3>Visible gaps</h3>
+          <ul>
+            <li>Users cannot edit classified fields after saving an item</li>
+            <li>The wardrobe has no search, filter, sort, or favorite controls</li>
+            <li>Saved outfit storage exists, but there is no saved-outfit library</li>
+            <li>Background removal exists, but the add flow does not call it</li>
+            <li>Users cannot mark clothes as worn, unavailable, or in laundry</li>
+            <li>There is no export, import, or full local-data deletion flow</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="direction">
+      <h2>Recommended product direction</h2>
+      <p class="section-intro">
+        Aim for a private daily wardrobe assistant. The app should answer three
+        practical questions: what do I own, what can I wear today, and what have I
+        not worn lately? Each release should shorten one of those paths.
+      </p>
+
+      <div class="recommendation">
+        <h3>Build the daily loop before adding discovery</h3>
+        <p>
+          Finish item editing, search, saved outfits, and cutout images first. Then
+          add wear history and availability. Weather, packing, and wardrobe analysis
+          become much more useful once the underlying closet data is trustworthy.
+        </p>
+      </div>
+
+      <div class="grid-3" style="margin-top: 14px;">
+        <article class="card">
+          <h3>Fast capture</h3>
+          <p>
+            A new item should take less than a minute to photograph, classify,
+            correct, and save. AI output is a draft, never an untouchable record.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Useful retrieval</h3>
+          <p>
+            Search and filters should find an item or outfit in a few taps, even
+            with hundreds of records and no network connection.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Local trust</h3>
+          <p>
+            Keep photos, wear history, preferences, and exports on the device by
+            default. Explain every network request that sends an image or metadata.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="priorities">
+      <h2>Feature priorities</h2>
+      <p class="section-intro">
+        Priority reflects user value, unfinished code already present, and risk. It
+        does not imply a calendar estimate. Size is relative to this repository.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Priority</th>
+              <th>Feature or change</th>
+              <th>Why now</th>
+              <th>Size</th>
+              <th>Success check</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="tag p0">P0</span></td>
+              <td>Editable clothing metadata</td>
+              <td>Classification errors are permanent today unless the user runs AI again.</td>
+              <td>Medium</td>
+              <td>Edit name, category, colors, tags, material, season, formality, and notes without a model call.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p0">P0</span></td>
+              <td>Wardrobe search, filters, sort, and favorites</td>
+              <td>The grid stops scaling once the wardrobe grows.</td>
+              <td>Medium</td>
+              <td>Search by name and filter by category, color, season, availability, and favorite status.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p0">P0</span></td>
+              <td>Saved outfit library</td>
+              <td>The database, stream provider, and save method already exist but have no complete UI path.</td>
+              <td>Medium</td>
+              <td>Save, browse, favorite, rename, and delete generated outfits.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p0">P0</span></td>
+              <td>Background removal in the add flow</td>
+              <td>The workflow exists and can improve outfit boards immediately.</td>
+              <td>Small to medium</td>
+              <td>Offer a cutout preview, preserve the original, and allow retry or skip.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p1">P1</span></td>
+              <td>Wear log and availability</td>
+              <td>Outfit advice improves when the app knows what is clean, packed, or recently worn.</td>
+              <td>Large</td>
+              <td>Mark an outfit worn and exclude unavailable items from generation by default.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p1">P1</span></td>
+              <td>Suggestion feedback</td>
+              <td>Local likes, dislikes, and skip reasons can shape prompts without training or cloud profiles.</td>
+              <td>Medium</td>
+              <td>Future suggestions include a compact local preference summary.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p1">P1</span></td>
+              <td>Backup, restore, and delete all data</td>
+              <td>A local-first app needs a way to move or erase its data.</td>
+              <td>Large</td>
+              <td>Export one archive, restore it on a clean install, and delete all records and owned images.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p2">P2</span></td>
+              <td>Outfit planner with optional weather</td>
+              <td>Planning adds daily value, but it depends on saved outfits and availability.</td>
+              <td>Large</td>
+              <td>Assign an outfit to a date and show a warning when forecast conditions conflict.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p2">P2</span></td>
+              <td>Packing lists and capsules</td>
+              <td>This reuses filters, outfits, availability, and wear history.</td>
+              <td>Large</td>
+              <td>Create a trip set from dates, climate, occasions, and a maximum item count.</td>
+            </tr>
+            <tr>
+              <td><span class="tag p2">P2</span></td>
+              <td>Wardrobe insights</td>
+              <td>Counts are only honest after wear logging exists.</td>
+              <td>Medium</td>
+              <td>Show cost-free metrics such as most worn, never worn, category balance, and color distribution.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="releases">
+      <h2>Proposed release sequence</h2>
+      <p class="section-intro">
+        Keep each release independently useful. Do not start the next release until
+        the current database migration, error states, and device tests pass.
+      </p>
+
+      <div class="grid-2">
+        <article class="card release">
+          <span class="release-number">Release 1</span>
+          <h3>A closet users can correct</h3>
+          <ul>
+            <li>Split <code>lib/main.dart</code> into route-level screen files</li>
+            <li>Add manual metadata editing and validation</li>
+            <li>Add search, filters, sort, and favorites</li>
+            <li>Add camera capture beside gallery selection</li>
+            <li>Generate and persist thumbnails off the main UI thread</li>
+          </ul>
+        </article>
+        <article class="card release">
+          <span class="release-number">Release 2</span>
+          <h3>Complete the outfit loop</h3>
+          <ul>
+            <li>Connect background removal to item capture</li>
+            <li>Add save actions to suggestion cards</li>
+            <li>Add a saved-outfit library and detail screen</li>
+            <li>Preserve item order with a relational outfit-item table</li>
+            <li>Allow outfit rename, favorite, duplicate, and delete</li>
+          </ul>
+        </article>
+        <article class="card release">
+          <span class="release-number">Release 3</span>
+          <h3>Create a daily habit</h3>
+          <ul>
+            <li>Add wear events for items and outfits</li>
+            <li>Add clean, laundry, packed, loaned, and archived states</li>
+            <li>Exclude unavailable clothing from suggestions</li>
+            <li>Collect local feedback on generated outfits</li>
+            <li>Add a recent outfits and rarely worn view</li>
+          </ul>
+        </article>
+        <article class="card release">
+          <span class="release-number">Release 4</span>
+          <h3>Plan ahead safely</h3>
+          <ul>
+            <li>Add dated outfit plans and reminders</li>
+            <li>Add opt-in weather matching behind a provider interface</li>
+            <li>Add packing lists and capsule generation</li>
+            <li>Add encrypted export, restore, and delete-all flows</li>
+            <li>Add wardrobe counts and wear-based insights</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section id="engineering">
+      <h2>Engineering changes before feature growth</h2>
+      <p class="section-intro">
+        The current code is small enough to change safely, but another round of
+        screens inside <code>lib/main.dart</code> will make state and testing awkward.
+        Move code by responsibility as part of Release 1. Avoid a large rewrite.
+      </p>
+
+      <pre class="code-map" aria-label="Proposed source layout">lib/
+  main.dart                         app bootstrap only
+  src/
+    app.dart                        theme and router
+    routing/app_router.dart
+    auth/                           existing auth plus sign-in controller
+    codex/                          inference client and typed errors
+    data/
+      app_database.dart             tables and migrations
+      wardrobe_repository.dart
+      outfit_repository.dart        split when outfit queries grow
+      wardrobe_image_store.dart
+      backup_service.dart           Release 4
+    domain/
+      clothing.dart                 enums and validation
+      outfit.dart
+      availability.dart             Release 3
+    features/
+      wardrobe/                     grid, search, filters, item detail
+      capture/                      picker, classifier, editor, cutout
+      outfits/                      builder, suggestions, saved library
+      wear/                         Release 3
+      planner/                      Release 4
+      settings/
+    workflows/                      model request and response logic
+    widgets/                        shared presentation widgets</pre>
+
+      <div class="grid-3" style="margin-top: 14px;">
+        <article class="card">
+          <span class="tag base">State</span>
+          <h3>Use feature controllers</h3>
+          <p>
+            Move long async actions from widget state into Riverpod controllers.
+            Expose loading, success, and typed failure states. Keep text controllers
+            and short-lived selection state inside widgets.
+          </p>
+        </article>
+        <article class="card">
+          <span class="tag base">Errors</span>
+          <h3>Make failures actionable</h3>
+          <p>
+            Distinguish signed out, token expired, network unavailable, model refused,
+            invalid response, storage full, and database failure. Each state needs a
+            clear retry or recovery action.
+          </p>
+        </article>
+        <article class="card">
+          <span class="tag base">Jobs</span>
+          <h3>Control expensive work</h3>
+          <p>
+            Add cancellation and idempotency around classification, cutout creation,
+            and outfit generation. Never run two model jobs for one button press.
+          </p>
+        </article>
+      </div>
+
+      <h3 style="margin-top: 28px;">Specific code changes by area</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Current file</th>
+              <th>Proposed change</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>lib/main.dart</code></td>
+              <td>Keep bootstrap only. Move screens and widgets into feature folders.</td>
+              <td>Route screens can then have focused widget tests and controllers.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/app_providers.dart</code></td>
+              <td>Split providers by feature once the first new controllers land.</td>
+              <td>A single provider registry becomes hard to navigate as features grow.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/data/app_database.dart</code></td>
+              <td>Add explicit indexes, relational outfit items, favorites, availability, and wear events through small migrations.</td>
+              <td>JSON lists are fine for model metadata, but poor for ordered relations and history queries.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/data/wardrobe_repository.dart</code></td>
+              <td>Add query objects for search and filters. Split outfit persistence when its API grows.</td>
+              <td>Filtering should happen in SQLite rather than after loading every item.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/workflows/background_removal.dart</code></td>
+              <td>Return a typed result with image bytes, format, and failure reason. Persist through the image store.</td>
+              <td>The UI needs retry, skip, and storage behavior, not a nullable byte list.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/workflows/outfit_generation.dart</code></td>
+              <td>Add availability, recent wear, and local preference summaries to the request.</td>
+              <td>Suggestions should reflect the current closet state without sending full history.</td>
+            </tr>
+            <tr>
+              <td><code>lib/src/codex/codex_inference_client.dart</code></td>
+              <td>Add request cancellation, one guarded retry after authorization failure, and stable error codes.</td>
+              <td>Feature controllers need reliable recovery choices.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="data">
+      <h2>Data model and migration plan</h2>
+      <p class="section-intro">
+        Add one migration per release. Back up the database before risky migrations
+        in development tests. Keep old JSON fields until the replacement data has
+        been copied and verified.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Schema</th>
+              <th>Proposed additions</th>
+              <th>Migration check</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Version 3</td>
+              <td>
+                Add <code>isFavorite</code> and <code>archivedAt</code> to clothing.
+                Add indexes for category, updated time, and favorite status.
+              </td>
+              <td>Existing rows remain visible and default to not favorite.</td>
+            </tr>
+            <tr>
+              <td>Version 4</td>
+              <td>
+                Add <code>outfit_items</code> with outfit ID, clothing ID, and position.
+                Add favorite and updated fields to outfits.
+              </td>
+              <td>Copy every existing outfit <code>itemIds</code> list in the same order before retiring the JSON field.</td>
+            </tr>
+            <tr>
+              <td>Version 5</td>
+              <td>
+                Add clothing availability and <code>wear_events</code>. An event may
+                point to an outfit and records the worn date.
+              </td>
+              <td>Deleting clothing preserves aggregate outfit history or asks the user before destructive cleanup.</td>
+            </tr>
+            <tr>
+              <td>Version 6</td>
+              <td>
+                Add dated plans, feedback events, and app preferences needed by
+                planning and local personalization.
+              </td>
+              <td>Export and restore round trips all tables plus owned image files.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="grid-2" style="margin-top: 14px;">
+        <article class="card">
+          <h3>Search strategy</h3>
+          <p>
+            Start with indexed columns and normalized tag join tables only if query
+            profiling shows JSON decoding is too slow. A local wardrobe is likely
+            small, so avoid adding full-text search before measuring.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Image strategy</h3>
+          <p>
+            Keep original, cutout, and thumbnail paths explicit. Generate thumbnails
+            once, cap image dimensions, report storage use, and run orphan cleanup
+            after confirmed database deletion or restore.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="quality">
+      <h2>Quality and release checks</h2>
+      <p class="section-intro">
+        The existing test suite covers the lower layers well. The next gap is feature
+        behavior across navigation, async state, migrations, and real Android storage.
+      </p>
+
+      <div class="grid-2">
+        <article class="card">
+          <h3>Automated checks</h3>
+          <ul class="criteria">
+            <li>Unit tests for every schema migration from versions 1 and 2 onward</li>
+            <li>Repository tests for combined search, filter, sort, and availability</li>
+            <li>Controller tests for cancellation, retry, and duplicate taps</li>
+            <li>Golden tests for empty, loading, error, and populated screens</li>
+            <li>Widget tests for manual edits, outfit saving, and destructive confirmations</li>
+            <li>Export and restore round-trip tests with missing and duplicate images</li>
+            <li>Static analysis, formatting, tests, and debug APK build in continuous integration</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Device checks</h3>
+          <ul class="criteria">
+            <li>Fresh install, upgrade from the current schema, and reinstall after backup</li>
+            <li>Gallery and camera permission denial followed by recovery</li>
+            <li>Offline launch and offline browsing of every saved item and outfit</li>
+            <li>Sign-in cancellation, expired token, slow network, and model failure</li>
+            <li>Large wardrobe scrolling with 500 items and thumbnails</li>
+            <li>Low-storage failure while importing or generating an image</li>
+            <li>TalkBack labels, text scaling at 200 percent, and contrast review</li>
+          </ul>
+        </article>
+      </div>
+
+      <h3 style="margin-top: 28px;">Release 1 acceptance criteria</h3>
+      <ul class="criteria">
+        <li>A user can add an item from camera or gallery, correct every classified field, and save once.</li>
+        <li>A saved photo still loads after the picker cache is cleared and the app restarts.</li>
+        <li>Search and filters respond without a network request.</li>
+        <li>Deleting an item asks for confirmation and removes app-owned image files.</li>
+        <li>Every async screen has distinct loading, empty, error, and retry states.</li>
+        <li>The migration from schema version 2 keeps all existing clothing and outfit records.</li>
+        <li>Static analysis, all tests, and the Android debug build pass.</li>
+      </ul>
+    </section>
+
+    <section id="risks">
+      <h2>Risks and controls</h2>
+      <p class="section-intro">
+        Most risk sits at the edge of the app: model behavior, OAuth, Android build
+        tooling, images, and irreversible migrations. Keep those boundaries narrow.
+      </p>
+
+      <div class="grid-2">
+        <article class="card risk-high">
+          <span class="tag p0">High</span>
+          <h3>Codex backend dependency</h3>
+          <p>
+            The app uses the ChatGPT Codex backend rather than a public API-key flow.
+            Isolate request formats, model names, and auth headers behind the existing
+            client so backend changes do not spread through feature code.
+          </p>
+        </article>
+        <article class="card risk-high">
+          <span class="tag p0">High</span>
+          <h3>Database migration loss</h3>
+          <p>
+            Ordered outfit items and wear history require new relations. Test every
+            upgrade path with fixtures and never remove an old field in the same
+            migration that first copies its data.
+          </p>
+        </article>
+        <article class="card risk-medium">
+          <span class="tag p1">Medium</span>
+          <h3>Android toolchain transition</h3>
+          <p>
+            The current Cronet stack blocks the AGP 9 move because two modules share
+            a namespace. Track dependency upgrades separately and keep a verified APK
+            build in continuous integration.
+          </p>
+        </article>
+        <article class="card risk-medium">
+          <span class="tag p1">Medium</span>
+          <h3>Image storage growth</h3>
+          <p>
+            Originals, cutouts, and thumbnails can triple storage use. Cap imported
+            dimensions, expose total usage, and remove orphaned app-owned files.
+          </p>
+        </article>
+        <article class="card risk-medium">
+          <span class="tag p1">Medium</span>
+          <h3>Model latency and bad output</h3>
+          <p>
+            Keep manual item creation and editing available when AI is slow or wrong.
+            Validate IDs and numeric ranges locally before any result reaches storage.
+          </p>
+        </article>
+        <article class="card risk-low">
+          <span class="tag p2">Lower</span>
+          <h3>Weather privacy</h3>
+          <p>
+            Ask for a city or coarse location only when the user enables weather.
+            Store the chosen location locally and allow manual temperature input.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section id="decisions">
+      <h2>Decisions to confirm before implementation</h2>
+      <p class="section-intro">
+        None of these blocks planning. The recommendations below keep the first release
+        focused and reversible.
+      </p>
+
+      <div class="decision">
+        <h3>Primary user</h3>
+        <p>
+          Recommended default: one person managing a personal wardrobe on one Android
+          device. Shared closets can wait until local workflows are proven.
+        </p>
+      </div>
+      <div class="decision">
+        <h3>Manual use without sign-in</h3>
+        <p>
+          Recommended default: allow all local wardrobe and outfit management while
+          signed out. Require sign-in only for classification, cutouts, and generation.
+        </p>
+      </div>
+      <div class="decision">
+        <h3>Cloud sync</h3>
+        <p>
+          Recommended default: no account-based sync in the first four releases. Ship
+          encrypted local export and restore first.
+        </p>
+      </div>
+      <div class="decision">
+        <h3>Weather source</h3>
+        <p>
+          Recommended default: define a provider interface in Release 4 and select a
+          service only after privacy terms, quota, and offline fallback are reviewed.
+        </p>
+      </div>
+      <div class="decision">
+        <h3>AI image cutouts</h3>
+        <p>
+          Recommended default: make cutouts optional and show the result before saving.
+          Keep the original image even when the user accepts a cutout.
+        </p>
+      </div>
+
+      <h3 style="margin-top: 30px;">Leave these out for now</h3>
+      <div class="grid-3">
+        <article class="card">
+          <h4>Social feeds</h4>
+          <p>They add moderation, identity, and hosting work without improving the daily closet loop.</p>
+        </article>
+        <article class="card">
+          <h4>Shopping and affiliate links</h4>
+          <p>Gap analysis can come first. Purchasing changes incentives and needs a separate product decision.</p>
+        </article>
+        <article class="card">
+          <h4>Automatic cloud photo backup</h4>
+          <p>It raises privacy and cost questions. A user-controlled encrypted archive is the safer first step.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="start">
+      <h2>First implementation slice after approval</h2>
+      <p class="section-intro">
+        Start with a narrow vertical slice that proves the new structure without
+        changing the AI request path or database schema.
+      </p>
+
+      <ol>
+        <li>Move the wardrobe grid and clothing detail screen out of <code>lib/main.dart</code>.</li>
+        <li>Add a typed clothing edit form backed by the existing repository.</li>
+        <li>Add repository methods that update editable fields and <code>updatedAt</code> in one transaction.</li>
+        <li>Add widget tests for valid edits, validation failures, save errors, and navigation.</li>
+        <li>Run formatting, static analysis, the full test suite, and an Android debug build.</li>
+      </ol>
+
+      <div class="recommendation" style="margin-top: 20px;">
+        <h3>Stop point</h3>
+        <p>
+          Review that slice before adding search or schema version 3. It will establish
+          the screen, controller, validation, and testing pattern used by the rest of
+          Release 1.
+        </p>
+      </div>
+    </section>
+
+    <footer>
+      Clothpicker product and engineering plan. Public link is unlisted, not private.
+    </footer>
+  </main>
+</body>
+</html>
