@@ -339,9 +339,8 @@ class WardrobeRepository {
   }
 
   Future<void> prepareBackgroundRemovalQueue() async {
-    await (_db.update(_db.clothingItems)..where(
-          (item) => item.backgroundRemovalStatus.isIn(['processing', 'failed']),
-        ))
+    await (_db.update(_db.clothingItems)
+          ..where((item) => item.backgroundRemovalStatus.equals('processing')))
         .write(
           const ClothingItemsCompanion(
             backgroundRemovalStatus: Value('queued'),

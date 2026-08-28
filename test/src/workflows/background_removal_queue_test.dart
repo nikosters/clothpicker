@@ -60,7 +60,7 @@ void main() {
     expect(await File(item!.imagePathCutout!).exists(), isTrue);
   });
 
-  test('failed work stays visible and can be retried', () async {
+  test('failed work is only retried when requested', () async {
     final original = await _writeOriginal(temporaryDirectory);
     await repository.upsertClothing(
       ClothingDraft(
@@ -75,7 +75,6 @@ void main() {
     final queue = BackgroundRemovalQueue(
       repository: repository,
       imageStore: imageStore,
-      retryDelay: const Duration(hours: 1),
       removeBackground: (_) async {
         attempts++;
         if (attempts == 1) throw StateError('offline');
@@ -89,11 +88,45 @@ void main() {
       (await repository.getClothing('item-2'))?.backgroundRemovalStatus,
       'failed',
     );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(attempts, 1);
 
     await queue.retryNow('item-2');
     final item = await repository.getClothing('item-2');
     expect(item?.backgroundRemovalStatus, 'complete');
     expect(item?.backgroundRemovalAttempts, 2);
+  });
+
+  test('startup leaves failed work stopped', () async {
+    final original = await _writeOriginal(temporaryDirectory);
+    await repository.upsertClothing(
+      ClothingDraft(
+        id: 'item-3',
+        name: 'Jacket',
+        category: 'outerwear',
+        imagePathOriginal: original.path,
+        backgroundRemovalStatus: 'failed',
+      ),
+    );
+    var attempts = 0;
+    final queue = BackgroundRemovalQueue(
+      repository: repository,
+      imageStore: imageStore,
+      removeBackground: (_) async {
+        attempts++;
+        return _transparentPng();
+      },
+    );
+    addTearDown(queue.dispose);
+
+    await queue.start();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    expect(attempts, 0);
+    expect(
+      (await repository.getClothing('item-3'))?.backgroundRemovalStatus,
+      'failed',
+    );
   });
 }
 

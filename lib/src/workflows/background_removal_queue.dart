@@ -12,7 +12,6 @@ class BackgroundRemovalQueue {
     required WardrobeRepository repository,
     required WardrobeImageStore imageStore,
     required BackgroundRemover removeBackground,
-    this.retryDelay = const Duration(minutes: 1),
   }) : _repository = repository,
        _imageStore = imageStore,
        _removeBackground = removeBackground;
@@ -20,8 +19,6 @@ class BackgroundRemovalQueue {
   final WardrobeRepository _repository;
   final WardrobeImageStore _imageStore;
   final BackgroundRemover _removeBackground;
-  final Duration retryDelay;
-  final _retryTimers = <String, Timer>{};
   StreamSubscription<List<ClothingItem>>? _subscription;
   Future<void>? _activeDrain;
   bool _disposed = false;
@@ -51,7 +48,6 @@ class BackgroundRemovalQueue {
   }
 
   Future<void> retryNow(String clothingId) async {
-    _retryTimers.remove(clothingId)?.cancel();
     await _repository.requeueBackgroundRemoval(clothingId);
     await drain();
   }
@@ -82,27 +78,12 @@ class BackgroundRemovalQueue {
         }
       } on Object catch (error) {
         await _repository.failBackgroundRemoval(item.id, error);
-        _scheduleRetry(item.id);
       }
     }
-  }
-
-  void _scheduleRetry(String clothingId) {
-    _retryTimers.remove(clothingId)?.cancel();
-    _retryTimers[clothingId] = Timer(retryDelay, () {
-      _retryTimers.remove(clothingId);
-      if (!_disposed) {
-        unawaited(retryNow(clothingId));
-      }
-    });
   }
 
   Future<void> dispose() async {
     _disposed = true;
-    for (final timer in _retryTimers.values) {
-      timer.cancel();
-    }
-    _retryTimers.clear();
     await _subscription?.cancel();
   }
 }

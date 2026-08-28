@@ -693,7 +693,11 @@ class _WardrobeSlide extends StatelessWidget {
   Widget build(BuildContext context) {
     final imagePath =
         item.imagePathCutout ?? item.thumbnailPath ?? item.imagePathOriginal;
-    final processing = item.backgroundRemovalStatus != 'complete';
+    final showBackgroundStatus = const {
+      'queued',
+      'processing',
+      'failed',
+    }.contains(item.backgroundRemovalStatus);
     return AnimatedPadding(
       duration: const Duration(milliseconds: 220),
       padding: EdgeInsets.fromLTRB(6, selected ? 2 : 18, 6, selected ? 2 : 18),
@@ -735,7 +739,7 @@ class _WardrobeSlide extends StatelessWidget {
                   ),
                 ),
               ),
-              if (processing)
+              if (showBackgroundStatus)
                 Positioned(
                   left: 14,
                   top: 14,
@@ -1264,6 +1268,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
   XFile? _image;
   ClothingClassification? _classification;
   bool _classifying = false;
+  bool _removeBackground = false;
   bool _saving = false;
 
   @override
@@ -1341,6 +1346,21 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
             const SizedBox(height: 12),
             _ClassificationPreview(classification: _classification!),
           ],
+          const SizedBox(height: 12),
+          Card(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: SwitchListTile.adaptive(
+              value: _removeBackground,
+              onChanged: _saving
+                  ? null
+                  : (value) => setState(() => _removeBackground = value),
+              secondary: const Icon(Icons.content_cut_outlined),
+              title: const Text('Remove photo background'),
+              subtitle: const Text(
+                'Optional. This sends one more AI request after saving.',
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _saving || _classification == null ? null : _save,
@@ -1371,6 +1391,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
     setState(() {
       _image = image;
       _classification = null;
+      _removeBackground = false;
     });
   }
 
@@ -1439,7 +1460,9 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
               ],
               formality: classification.formality,
               classificationStatus: 'classified',
-              backgroundRemovalStatus: 'queued',
+              backgroundRemovalStatus: _removeBackground
+                  ? 'queued'
+                  : 'notRequested',
             ),
           );
       if (mounted) {

@@ -8,7 +8,7 @@ outfits from item IDs already in the local wardrobe.
 
 - Camera and gallery import, AI classification, optional background removal,
   and manual metadata editing
-- Local search, filters, favorites, availability states, and wear history
+- Local search, filters, availability states, and wear history
 - Generated and saved outfits with feedback, renaming, duplication, and a
   dated planner
 - Optional Open-Meteo forecasts, packing capsules, and wardrobe insights
