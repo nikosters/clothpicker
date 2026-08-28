@@ -7,7 +7,7 @@ import '../auth/codex_auth_service.dart';
 import '../network/dio_factory.dart';
 
 const codexBackendBaseUrl = 'https://chatgpt.com/backend-api/codex';
-const codexDefaultModel = 'gpt-5.5';
+const codexDefaultModel = 'gpt-5.6-luna';
 const codexDefaultReasoningEffort = 'low';
 
 class CodexBackendException implements Exception {
@@ -100,9 +100,12 @@ class CodexInferenceClient {
       );
       final stream = response.data?.stream;
       if (stream == null) {
-        return const {};
+        throw CodexBackendException(
+          statusCode: response.statusCode,
+          message: 'The Codex backend returned an empty response stream.',
+        );
       }
-      return parseCodexEventStream(stream);
+      return await parseCodexEventStream(stream);
     } on DioException catch (error) {
       throw await CodexBackendException.fromDio(error);
     }
@@ -136,10 +139,20 @@ class _CodexSseParser {
   final _output = <Map<String, Object?>>[];
   final _pendingData = <String>[];
   String _buffer = '';
+  bool _pendingCarriageReturn = false;
   Map<String, Object?>? _completedResponse;
 
   void add(String chunk) {
-    _buffer += chunk.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    var normalized = chunk;
+    if (_pendingCarriageReturn) {
+      normalized = '\r$normalized';
+      _pendingCarriageReturn = false;
+    }
+    if (normalized.endsWith('\r')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+      _pendingCarriageReturn = true;
+    }
+    _buffer += normalized.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
     while (true) {
       final index = _buffer.indexOf('\n');
       if (index < 0) {
@@ -152,6 +165,10 @@ class _CodexSseParser {
   }
 
   void close() {
+    if (_pendingCarriageReturn) {
+      _buffer += '\n';
+      _pendingCarriageReturn = false;
+    }
     if (_buffer.isNotEmpty) {
       _processLine(_buffer);
       _buffer = '';

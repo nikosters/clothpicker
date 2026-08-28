@@ -35,18 +35,17 @@ class ClothingClassification {
     return ClothingClassification(
       name: _string(json['name'], fallback: 'Untitled item'),
       category: _string(json['category'], fallback: 'other'),
-      subCategory:
-          json['subCategory'] as String? ?? json['sub_category'] as String?,
+      subCategory: _optionalString(json['subCategory'] ?? json['sub_category']),
       colors: _stringList(json['colors']),
       tags: _stringList(json['tags']),
-      material: json['material'] as String?,
+      material: _optionalString(json['material']),
       formality: json['formality'] is num
-          ? (json['formality']! as num).round()
+          ? (json['formality']! as num).round().clamp(1, 5)
           : null,
       season: _stringList(json['season']),
       description: _string(json['description']),
       confidence: json['confidence'] is num
-          ? (json['confidence']! as num).toDouble()
+          ? (json['confidence']! as num).toDouble().clamp(0, 1)
           : 0,
       warnings: _stringList(json['warnings']),
     );
@@ -54,6 +53,11 @@ class ClothingClassification {
 
   static String _string(Object? value, {String fallback = ''}) {
     return value is String && value.trim().isNotEmpty ? value.trim() : fallback;
+  }
+
+  static String? _optionalString(Object? value) {
+    final normalized = _string(value);
+    return normalized.isEmpty ? null : normalized;
   }
 
   static List<String> _stringList(Object? value) {
@@ -85,7 +89,7 @@ class ClothingClassificationWorkflow {
         buildClothingClassificationRequest(imageUrl: imageUrl, note: note),
       );
     } on CodexBackendException catch (error) {
-      if (error.statusCode != 400) {
+      if (!_isUnsupportedStructuredOutput(error)) {
         rethrow;
       }
       response = await _client.createResponse(
@@ -100,6 +104,17 @@ class ClothingClassificationWorkflow {
       parseJsonObjectFromResponse(response),
     );
   }
+}
+
+bool _isUnsupportedStructuredOutput(CodexBackendException error) {
+  if (error.statusCode != 400) {
+    return false;
+  }
+  final message = error.message.toLowerCase();
+  return message.contains('json_schema') ||
+      message.contains('structured output') ||
+      message.contains('response_format') ||
+      message.contains('text.format');
 }
 
 Map<String, Object?> buildClothingClassificationRequest({
@@ -158,9 +173,9 @@ const _classificationSchema = {
   'required': [
     'name',
     'category',
+    'subCategory',
     'colors',
     'tags',
-    'style',
     'material',
     'formality',
     'season',
@@ -171,6 +186,9 @@ const _classificationSchema = {
   'properties': {
     'name': {'type': 'string'},
     'category': {'type': 'string'},
+    'subCategory': {
+      'type': ['string', 'null'],
+    },
     'colors': {
       'type': 'array',
       'items': {'type': 'string'},
@@ -179,8 +197,9 @@ const _classificationSchema = {
       'type': 'array',
       'items': {'type': 'string'},
     },
-    'style': {'type': 'string'},
-    'material': {'type': 'string'},
+    'material': {
+      'type': ['string', 'null'],
+    },
     'formality': {'type': 'integer', 'minimum': 1, 'maximum': 5},
     'season': {
       'type': 'array',

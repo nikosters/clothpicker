@@ -1,16 +1,47 @@
-# clothpicker
+# Clothpicker
 
-A new Flutter project.
+Clothpicker is an Android wardrobe app built with Flutter. It stores clothing
+photos and metadata on the device, classifies garments with Codex, and builds
+outfits from item IDs already in the local wardrobe.
 
-## Getting Started
+## Features
 
-This project is a starting point for a Flutter application.
+- Camera and gallery import, AI classification, optional background removal,
+  and manual metadata editing
+- Local search, filters, availability states, and wear history
+- Generated and saved outfits with feedback, renaming, duplication, and a
+  dated planner
+- Optional Open-Meteo forecasts, packing capsules, and wardrobe insights
+- Passphrase-encrypted backup and restore, storage reporting, and local data
+  deletion
 
-A few resources to get you started if this is your first Flutter project:
+## What it uses
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+- Drift and SQLite for local clothing and outfit data
+- App-owned document storage for wardrobe photos
+- OpenAI OAuth tokens kept in platform secure storage
+- The Codex response endpoint with `gpt-5.6-luna`
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+The Codex integration uses the ChatGPT Codex backend and its OAuth flow. It does
+not accept an OpenAI API key.
+
+## Run it
+
+Install Flutter with a Dart SDK compatible with `pubspec.yaml`, then run:
+
+```sh
+flutter pub get
+flutter run
+```
+
+Open Settings in the app and sign in before classifying clothing or generating
+outfits. Browsing, editing, planning, packing, insights, and backups work with
+local data without signing in.
+
+## Checks
+
+```sh
+flutter analyze
+flutter test
+flutter build apk --debug
+```
