@@ -127,7 +127,22 @@ Future<Map<String, Object?>> parseCodexEventStream(
   Stream<Uint8List> stream,
 ) async {
   final parser = _CodexSseParser();
-  await for (final chunk in stream.cast<List<int>>().transform(utf8.decoder)) {
+  var receivedBytes = 0;
+  final limitedStream = stream.timeout(const Duration(seconds: 60)).map((
+    chunk,
+  ) {
+    receivedBytes += chunk.length;
+    if (receivedBytes > 64 * 1024 * 1024) {
+      throw const CodexBackendException(
+        statusCode: null,
+        message: 'Response exceeded 64 MiB.',
+      );
+    }
+    return chunk;
+  });
+  await for (final chunk in limitedStream.cast<List<int>>().transform(
+    utf8.decoder,
+  )) {
     parser.add(chunk);
   }
   parser.close();
@@ -178,10 +193,16 @@ class _CodexSseParser {
 
   Map<String, Object?> result() {
     final completed = _completedResponse;
+    if (completed == null) {
+      throw const CodexBackendException(
+        statusCode: null,
+        message: 'Response stream ended before completion.',
+      );
+    }
     return {
-      if (completed != null) ...completed,
+      ...completed,
       if (_outputText.isNotEmpty) 'output_text': _outputText.toString(),
-      if (_output.isNotEmpty) 'output': _output,
+      if (completed['output'] is! List && _output.isNotEmpty) 'output': _output,
     };
   }
 
@@ -233,6 +254,8 @@ class _CodexSseParser {
         if (response is Map) {
           _completedResponse = response.cast<String, Object?>();
         }
+      case 'error':
+      case 'response.incomplete':
       case 'response.failed':
         final response = event['response'];
         throw CodexBackendException(

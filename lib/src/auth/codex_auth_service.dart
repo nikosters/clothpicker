@@ -152,14 +152,17 @@ class CodexDeviceAuthSession {
     required this.verificationUri,
     required this.userCode,
     required this.interval,
+    required int sessionVersion,
     required String deviceAuthId,
     required CodexAuthService service,
-  }) : _deviceAuthId = deviceAuthId,
+  }) : _sessionVersion = sessionVersion,
+       _deviceAuthId = deviceAuthId,
        _service = service;
 
   final Uri verificationUri;
   final String userCode;
   final Duration interval;
+  final int _sessionVersion;
   final String _deviceAuthId;
   final CodexAuthService _service;
   final Completer<void> _cancelled = Completer<void>();
@@ -201,6 +204,26 @@ class CodexAuthService {
   final BrowserOpener _browserOpener;
   Future<CodexAuthTokens>? _activeSignIn;
   Future<CodexAuthTokens>? _activeRefresh;
+  Future<void> _storeOperation = Future.value();
+  int _sessionVersion = 0;
+
+  Future<void> _serializeStore(Future<void> Function() operation) {
+    final next = _storeOperation.then((_) => operation());
+    _storeOperation = next.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return next;
+  }
+
+  Future<void> _saveTokens(CodexAuthTokens tokens, int version) {
+    return _serializeStore(() async {
+      if (version != _sessionVersion) {
+        throw StateError('Sign-in was cancelled.');
+      }
+      await _tokenStore.save(tokens);
+    });
+  }
 
   static PkcePair generatePkce([Random? random]) {
     final generator = random ?? Random.secure();
@@ -228,9 +251,14 @@ class CodexAuthService {
 
   Future<CodexAuthTokens?> readTokens() => _tokenStore.read();
 
-  Future<void> signOut() => _tokenStore.clear();
+  Future<void> signOut() {
+    _sessionVersion++;
+    _activeRefresh = null;
+    return _serializeStore(_tokenStore.clear);
+  }
 
   Future<CodexDeviceAuthSession> startDeviceSignIn() async {
+    final version = _sessionVersion;
     final response = await _dio.post<Map<String, Object?>>(
       _codexDeviceCodeUri,
       data: {'client_id': codexOAuthClientId},
@@ -274,6 +302,7 @@ class CodexAuthService {
       interval: interval,
       deviceAuthId: deviceAuthId,
       service: this,
+      sessionVersion: version,
     );
   }
 
@@ -282,7 +311,7 @@ class CodexAuthService {
   ) async {
     final deadline = DateTime.now().add(const Duration(minutes: 15));
     while (DateTime.now().isBefore(deadline)) {
-      if (session.isCancelled) {
+      if (session.isCancelled || session._sessionVersion != _sessionVersion) {
         throw const CodexDeviceAuthCancelled();
       }
       final response = await _dio.post<Map<String, Object?>>(
@@ -314,7 +343,13 @@ class CodexAuthService {
           codeVerifier: verifier,
           redirectUri: codexDeviceRedirectUri,
         );
-        await _tokenStore.save(tokens);
+        await _serializeStore(() async {
+          if (session.isCancelled ||
+              session._sessionVersion != _sessionVersion) {
+            throw const CodexDeviceAuthCancelled();
+          }
+          await _tokenStore.save(tokens);
+        });
         return tokens;
       }
       if (status != HttpStatus.forbidden && status != HttpStatus.notFound) {
@@ -349,6 +384,7 @@ class CodexAuthService {
   }
 
   Future<CodexAuthTokens> _performSignIn() async {
+    final version = _sessionVersion;
     final pkce = generatePkce();
     final state = generateState();
     final servers = await _OAuthCallbackServers.bind();
@@ -377,7 +413,7 @@ class CodexAuthService {
               : 'Sign-in reached Clothpicker, but token exchange failed',
           stateMismatch
               ? 'Close this browser tab and start sign-in again from Clothpicker.'
-              : error.toString(),
+              : 'Return to Clothpicker and try signing in again.',
         );
         rethrow;
       }
@@ -385,7 +421,7 @@ class CodexAuthService {
         code: code,
         codeVerifier: pkce.verifier,
       );
-      await _tokenStore.save(tokens);
+      await _saveTokens(tokens, version);
       return tokens;
     } finally {
       await servers.close();
@@ -401,6 +437,8 @@ class CodexAuthService {
     final escapedBody = const HtmlEscape().convert(body);
     request.response
       ..headers.contentType = ContentType.html
+      ..headers.set('Cache-Control', 'no-store')
+      ..headers.set('Referrer-Policy', 'no-referrer')
       ..write('''
 <!doctype html>
 <html>
@@ -476,17 +514,19 @@ class CodexAuthService {
     return fallback;
   }
 
-  Future<CodexAuthTokens> refreshTokens() {
+  Future<CodexAuthTokens> refreshTokens() async {
     final active = _activeRefresh;
-    if (active != null) {
-      return active;
-    }
-    final refresh = _performTokenRefresh();
+    if (active != null) return active;
+    final refresh = _performRefresh(_sessionVersion);
     _activeRefresh = refresh;
-    return refresh.whenComplete(() => _activeRefresh = null);
+    try {
+      return await refresh;
+    } finally {
+      if (identical(_activeRefresh, refresh)) _activeRefresh = null;
+    }
   }
 
-  Future<CodexAuthTokens> _performTokenRefresh() async {
+  Future<CodexAuthTokens> _performRefresh(int version) async {
     final current = await _tokenStore.read();
     if (current == null) {
       throw StateError('Cannot refresh without stored Codex tokens.');
@@ -505,7 +545,7 @@ class CodexAuthService {
       fallbackRefreshToken: current.refreshToken,
       fallbackIdToken: current.idToken,
     );
-    await _tokenStore.save(tokens);
+    await _saveTokens(tokens, version);
     return tokens;
   }
 

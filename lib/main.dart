@@ -1302,7 +1302,9 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: () => _pickImage(ImageSource.gallery),
+                  onPressed: _saving || _classifying
+                      ? null
+                      : () => _pickImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
                   label: const Text('Gallery'),
                 ),
@@ -1310,7 +1312,9 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => _pickImage(ImageSource.camera),
+                  onPressed: _saving || _classifying
+                      ? null
+                      : () => _pickImage(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined),
                   label: const Text('Camera'),
                 ),
@@ -1319,7 +1323,9 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: _image == null || _classifying ? null : _classify,
+            onPressed: _image == null || _classifying || _saving
+                ? null
+                : _classify,
             icon: _classifying
                 ? const SizedBox.square(
                     dimension: 18,
@@ -1363,7 +1369,9 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
-            onPressed: _saving || _classification == null ? null : _save,
+            onPressed: _saving || _classifying || _classification == null
+                ? null
+                : _save,
             icon: _saving
                 ? const SizedBox.square(
                     dimension: 18,
@@ -1430,48 +1438,45 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
       return;
     }
     setState(() => _saving = true);
+    final imageStore = ref.read(wardrobeImageStoreProvider);
+    final repository = ref.read(wardrobeRepositoryProvider);
+    final note = _normalizedNote(_noteController.text);
+    final removeBackground = _removeBackground;
     String? persistedImagePath;
     String? thumbnailPath;
     try {
       final classification = _classification!;
       final id = _uuid.v4();
-      persistedImagePath = await ref
-          .read(wardrobeImageStoreProvider)
-          .importImage(File(_image!.path), id);
-      final imageStore = ref.read(wardrobeImageStoreProvider);
+      persistedImagePath = await imageStore.importImage(File(_image!.path), id);
       thumbnailPath = await imageStore.createThumbnail(persistedImagePath, id);
-      await ref
-          .read(wardrobeRepositoryProvider)
-          .upsertClothing(
-            ClothingDraft(
-              id: id,
-              name: classification.name,
-              category: classification.category,
-              subCategory: classification.subCategory,
-              description: classification.description,
-              userNotes: _normalizedNote(_noteController.text),
-              imagePathOriginal: persistedImagePath,
-              thumbnailPath: thumbnailPath,
-              primaryColors: classification.colors,
-              styleTags: classification.tags,
-              seasonTags: classification.season,
-              materials: [
-                if (classification.material != null) classification.material!,
-              ],
-              formality: classification.formality,
-              classificationStatus: 'classified',
-              backgroundRemovalStatus: _removeBackground
-                  ? 'queued'
-                  : 'notRequested',
-            ),
-          );
+      await repository.upsertClothing(
+        ClothingDraft(
+          id: id,
+          name: classification.name,
+          category: classification.category,
+          subCategory: classification.subCategory,
+          description: classification.description,
+          userNotes: note,
+          imagePathOriginal: persistedImagePath,
+          thumbnailPath: thumbnailPath,
+          primaryColors: classification.colors,
+          styleTags: classification.tags,
+          seasonTags: classification.season,
+          materials: [
+            if (classification.material != null) classification.material!,
+          ],
+          formality: classification.formality,
+          classificationStatus: 'classified',
+          backgroundRemovalStatus: removeBackground ? 'queued' : 'notRequested',
+        ),
+      );
       if (mounted) {
         context.go('/');
       }
     } catch (error) {
       for (final path in [persistedImagePath, thumbnailPath]) {
         try {
-          await ref.read(wardrobeImageStoreProvider).deleteImage(path);
+          await imageStore.deleteImage(path);
         } on FileSystemException {
           // Preserve the database error below if cleanup also fails.
         }
@@ -1622,7 +1627,9 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               ),
               const SizedBox(height: 12),
               FilledButton.icon(
-                onPressed: _reclassifying ? null : () => _reclassify(item),
+                onPressed: _reclassifying || _savingNotes
+                    ? null
+                    : () => _reclassify(item),
                 icon: _reclassifying
                     ? const SizedBox.square(
                         dimension: 18,
@@ -1633,7 +1640,7 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: _savingNotes ? null : _saveNotes,
+                onPressed: _savingNotes || _reclassifying ? null : _saveNotes,
                 icon: _savingNotes
                     ? const SizedBox.square(
                         dimension: 18,
@@ -1644,7 +1651,9 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: () => _archiveItem(item),
+                onPressed: _reclassifying || _savingNotes
+                    ? null
+                    : () => _archiveItem(item),
                 icon: Icon(
                   item.archivedAt == null
                       ? Icons.archive_outlined
@@ -1658,7 +1667,9 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: () => _deleteItem(item),
+                onPressed: _reclassifying || _savingNotes
+                    ? null
+                    : () => _deleteItem(item),
                 icon: const Icon(Icons.delete_outline),
                 label: const Text('Delete item'),
               ),
@@ -1752,6 +1763,7 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
         File(item.imagePathOriginal),
         note: _noteController.text,
       );
+      if (!mounted) return;
       await ref
           .read(wardrobeRepositoryProvider)
           .upsertClothing(
