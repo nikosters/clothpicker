@@ -152,6 +152,7 @@ class CodexDeviceAuthSession {
     required this.verificationUri,
     required this.userCode,
     required this.interval,
+    required this.expiresAt,
     required String deviceAuthId,
     required CodexAuthService service,
   }) : _deviceAuthId = deviceAuthId,
@@ -160,6 +161,27 @@ class CodexDeviceAuthSession {
   final Uri verificationUri;
   final String userCode;
   final Duration interval;
+  final DateTime expiresAt;
+  final CancelToken _cancelToken = CancelToken();
+  final _statusChanges = StreamController<String>.broadcast();
+  String status = 'Waiting for sign-in approval…';
+  Stream<String> get statusChanges => _statusChanges.stream;
+
+  void _setStatus(String value) {
+    status = value;
+    if (!_statusChanges.isClosed) _statusChanges.add(value);
+  }
+
+  Future<void> _pause(Duration duration) async {
+    final elapsed = Completer<void>();
+    final timer = Timer(duration, elapsed.complete);
+    try {
+      await Future.any([elapsed.future, _cancelled.future]);
+    } finally {
+      timer.cancel();
+    }
+  }
+
   final String _deviceAuthId;
   final CodexAuthService _service;
   final Completer<void> _cancelled = Completer<void>();
@@ -167,13 +189,21 @@ class CodexDeviceAuthSession {
 
   Future<void> openBrowser() => _service._browserOpener(verificationUri);
 
-  Future<CodexAuthTokens> complete() {
-    return _completion ??= _service._completeDeviceSignIn(this);
+  Future<CodexAuthTokens> complete() async {
+    final active = _completion ??= _service._completeDeviceSignIn(this);
+    try {
+      return await active;
+    } catch (_) {
+      if (identical(_completion, active)) _completion = null;
+      rethrow;
+    }
   }
 
   void cancel() {
     if (!_cancelled.isCompleted) {
       _cancelled.complete();
+      _cancelToken.cancel();
+      unawaited(_statusChanges.close());
     }
   }
 
@@ -201,6 +231,23 @@ class CodexAuthService {
   final BrowserOpener _browserOpener;
   Future<CodexAuthTokens>? _activeSignIn;
   Future<CodexAuthTokens>? _activeRefresh;
+  int _sessionVersion = 0;
+  Future<void> _storeWrites = Future<void>.value();
+
+  Future<void> _writeStore(Future<void> Function() operation) {
+    final pending = _storeWrites.then((_) => operation());
+    _storeWrites = pending.then<void>(
+      (_) {},
+      onError: (Object _, StackTrace __) {},
+    );
+    return pending;
+  }
+
+  Future<void> _saveTokens(CodexAuthTokens tokens, int version) =>
+      _writeStore(() async {
+        if (version != _sessionVersion) throw const CodexDeviceAuthCancelled();
+        await _tokenStore.save(tokens);
+      });
 
   static PkcePair generatePkce([Random? random]) {
     final generator = random ?? Random.secure();
@@ -228,7 +275,10 @@ class CodexAuthService {
 
   Future<CodexAuthTokens?> readTokens() => _tokenStore.read();
 
-  Future<void> signOut() => _tokenStore.clear();
+  Future<void> signOut() {
+    _sessionVersion++;
+    return _writeStore(_tokenStore.clear);
+  }
 
   Future<CodexDeviceAuthSession> startDeviceSignIn() async {
     final response = await _dio.post<Map<String, Object?>>(
@@ -272,6 +322,11 @@ class CodexAuthService {
       verificationUri: Uri.parse(codexDeviceVerificationUri),
       userCode: userCode,
       interval: interval,
+      expiresAt: DateTime.now().add(
+        Duration(
+          seconds: int.tryParse('${data['expires_in']}')?.clamp(1, 900) ?? 900,
+        ),
+      ),
       deviceAuthId: deviceAuthId,
       service: this,
     );
@@ -280,56 +335,123 @@ class CodexAuthService {
   Future<CodexAuthTokens> _completeDeviceSignIn(
     CodexDeviceAuthSession session,
   ) async {
-    final deadline = DateTime.now().add(const Duration(minutes: 15));
-    while (DateTime.now().isBefore(deadline)) {
-      if (session.isCancelled) {
-        throw const CodexDeviceAuthCancelled();
-      }
-      final response = await _dio.post<Map<String, Object?>>(
-        _codexDeviceTokenUri,
-        data: {
-          'device_auth_id': session._deviceAuthId,
-          'user_code': session.userCode,
-        },
-        options: Options(
-          contentType: Headers.jsonContentType,
-          validateStatus: (status) => status != null,
-        ),
-      );
-      final status = response.statusCode ?? 0;
-      if (status >= 200 && status < 300) {
-        final data = response.data ?? const {};
-        final code = data['authorization_code'] as String?;
-        final verifier = data['code_verifier'] as String?;
-        if (code == null ||
-            code.isEmpty ||
-            verifier == null ||
-            verifier.isEmpty) {
-          throw const CodexDeviceAuthException(
-            'OpenAI returned an invalid device authorization.',
+    final version = _sessionVersion;
+    String? code;
+    String? verifier;
+    var failures = 0;
+    while (DateTime.now().isBefore(session.expiresAt)) {
+      if (session.isCancelled) throw const CodexDeviceAuthCancelled();
+      Duration delay = session.interval;
+      try {
+        if (code != null && verifier != null) {
+          session._setStatus('Finishing sign-in…');
+          final tokens = await exchangeCode(
+            code: code,
+            codeVerifier: verifier,
+            redirectUri: codexDeviceRedirectUri,
+            cancelToken: session._cancelToken,
+          );
+          if (session.isCancelled) throw const CodexDeviceAuthCancelled();
+          await _saveTokens(tokens, version);
+          return tokens;
+        }
+        final response = await _dio.post<Map<String, Object?>>(
+          _codexDeviceTokenUri,
+          data: {
+            'device_auth_id': session._deviceAuthId,
+            'user_code': session.userCode,
+          },
+          cancelToken: session._cancelToken,
+          options: Options(
+            contentType: Headers.jsonContentType,
+            validateStatus: (status) => status != null,
+          ),
+        );
+        if (session.isCancelled) throw const CodexDeviceAuthCancelled();
+        final status = response.statusCode ?? 0;
+        if (status >= 200 && status < 300) {
+          final data = response.data ?? const {};
+          code = data['authorization_code'] as String?;
+          verifier = data['code_verifier'] as String?;
+          if (code == null ||
+              code.isEmpty ||
+              verifier == null ||
+              verifier.isEmpty) {
+            throw const CodexDeviceAuthException(
+              'OpenAI returned an invalid device authorization. Start sign-in again.',
+            );
+          }
+          continue;
+        }
+        if (status == 429 || status >= 500) {
+          failures++;
+          delay = _retryDelay(
+            session.interval,
+            failures,
+            response.headers.value('retry-after'),
+          );
+          session._setStatus('OpenAI is temporarily unavailable. Retrying…');
+        } else if (status == HttpStatus.forbidden ||
+            status == HttpStatus.notFound) {
+          failures = 0;
+          session._setStatus('Waiting for sign-in approval…');
+        } else {
+          throw CodexDeviceAuthException(
+            _deviceAuthError(
+              response.data,
+              fallback: 'Device sign-in failed. Start sign-in again.',
+            ),
+            statusCode: status,
           );
         }
-        final tokens = await exchangeCode(
-          code: code,
-          codeVerifier: verifier,
-          redirectUri: codexDeviceRedirectUri,
+      } on DioException catch (error) {
+        if (session.isCancelled || CancelToken.isCancel(error)) {
+          throw const CodexDeviceAuthCancelled();
+        }
+        if (!_isTemporaryAuthError(error)) {
+          throw CodexDeviceAuthException(
+            authErrorMessage(error),
+            statusCode: error.response?.statusCode,
+          );
+        }
+        failures++;
+        delay = _retryDelay(
+          session.interval,
+          failures,
+          error.response?.headers.value('retry-after'),
         );
-        await _tokenStore.save(tokens);
-        return tokens;
+        session._setStatus('${authErrorMessage(error)} Retrying…');
       }
-      if (status != HttpStatus.forbidden && status != HttpStatus.notFound) {
-        throw CodexDeviceAuthException(
-          _deviceAuthError(response.data, fallback: 'Device sign-in failed.'),
-          statusCode: status,
-        );
-      }
-      await Future.any([
-        Future<void>.delayed(session.interval),
-        session._cancelled.future,
-      ]);
+      final remaining = session.expiresAt.difference(DateTime.now());
+      if (remaining <= Duration.zero) break;
+      await session._pause(delay < remaining ? delay : remaining);
     }
     throw const CodexDeviceAuthException(
       'The device code expired. Start sign-in again.',
+    );
+  }
+
+  static Duration _retryDelay(
+    Duration interval,
+    int failures,
+    String? retryAfter,
+  ) {
+    final seconds = int.tryParse(retryAfter ?? '');
+    DateTime? date;
+    if (seconds == null && retryAfter != null) {
+      try {
+        date = HttpDate.parse(retryAfter);
+      } on FormatException {
+        /* Ignore invalid headers. */
+      }
+    }
+    final requested =
+        seconds ?? date?.difference(DateTime.now()).inSeconds ?? 0;
+    return Duration(
+      seconds: max(
+        requested,
+        max(interval.inSeconds, min(30, 1 << min(failures, 5))),
+      ),
     );
   }
 
@@ -349,6 +471,7 @@ class CodexAuthService {
   }
 
   Future<CodexAuthTokens> _performSignIn() async {
+    final version = _sessionVersion;
     final pkce = generatePkce();
     final state = generateState();
     final servers = await _OAuthCallbackServers.bind();
@@ -385,7 +508,7 @@ class CodexAuthService {
         code: code,
         codeVerifier: pkce.verifier,
       );
-      await _tokenStore.save(tokens);
+      await _saveTokens(tokens, version);
       return tokens;
     } finally {
       await servers.close();
@@ -436,9 +559,11 @@ class CodexAuthService {
     required String code,
     required String codeVerifier,
     String redirectUri = codexRedirectUri,
+    CancelToken? cancelToken,
   }) async {
     final response = await _dio.post<Map<String, Object?>>(
       'https://auth.openai.com/oauth/token',
+      cancelToken: cancelToken,
       data: {
         'grant_type': 'authorization_code',
         'client_id': codexOAuthClientId,
@@ -487,6 +612,7 @@ class CodexAuthService {
   }
 
   Future<CodexAuthTokens> _performTokenRefresh() async {
+    final version = _sessionVersion;
     final current = await _tokenStore.read();
     if (current == null) {
       throw StateError('Cannot refresh without stored Codex tokens.');
@@ -504,8 +630,9 @@ class CodexAuthService {
       response.data ?? const {},
       fallbackRefreshToken: current.refreshToken,
       fallbackIdToken: current.idToken,
+      fallbackAccountId: current.chatgptAccountId,
     );
-    await _tokenStore.save(tokens);
+    await _saveTokens(tokens, version);
     return tokens;
   }
 
@@ -513,6 +640,7 @@ class CodexAuthService {
     Map<String, Object?> data, {
     String? fallbackRefreshToken,
     String? fallbackIdToken,
+    String? fallbackAccountId,
   }) {
     final accessToken = data['access_token'] as String?;
     if (accessToken == null || accessToken.isEmpty) {
@@ -537,7 +665,7 @@ class CodexAuthService {
       refreshToken: refreshToken,
       idToken: idToken,
       expiresAt: DateTime.now().add(Duration(seconds: expiresIn)),
-      chatgptAccountId: accountId,
+      chatgptAccountId: accountId ?? fallbackAccountId,
     );
   }
 
@@ -672,4 +800,38 @@ class _OAuthCallbackServers {
       for (final server in _servers) server.close(force: true),
     ]);
   }
+}
+
+bool _isTemporaryAuthError(DioException error) =>
+    error.type == DioExceptionType.connectionError ||
+    error.type == DioExceptionType.connectionTimeout ||
+    error.type == DioExceptionType.sendTimeout ||
+    error.type == DioExceptionType.receiveTimeout ||
+    error.response?.statusCode == 429 ||
+    (error.response?.statusCode ?? 0) >= 500;
+
+String authErrorMessage(Object error) {
+  if (error is CodexDeviceAuthException) return error.message;
+  if (error is DioException) {
+    if (error.type == DioExceptionType.connectionError) {
+      return 'Cannot reach auth.openai.com. Check your connection and VPN or private DNS settings.';
+    }
+    if (error.type == DioExceptionType.connectionTimeout ||
+        error.type == DioExceptionType.receiveTimeout ||
+        error.type == DioExceptionType.sendTimeout) {
+      return 'The connection to OpenAI timed out.';
+    }
+    if (error.type == DioExceptionType.badCertificate) {
+      return 'The secure connection to OpenAI could not be verified. Check your device date and network.';
+    }
+    if (error.response?.statusCode == 429 ||
+        (error.response?.statusCode ?? 0) >= 500) {
+      return 'OpenAI is temporarily unavailable.';
+    }
+    if (error.response?.statusCode == 400 ||
+        error.response?.statusCode == 401) {
+      return 'Your sign-in expired or was rejected. Start sign-in again.';
+    }
+  }
+  return 'Could not finish sign-in. Please try again.';
 }

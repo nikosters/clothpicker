@@ -65,7 +65,7 @@ class BackgroundRemovalQueue {
         }
         final cutoutPath = await _imageStore.writeImage(
           id: item.id,
-          suffix: 'cutout',
+          suffix: 'cutout-${item.backgroundRemovalAttempts}',
           extension: '.png',
           bytes: bytes,
         );
@@ -75,6 +75,8 @@ class BackgroundRemovalQueue {
         );
         if (updated == 0) {
           await _imageStore.deleteImage(cutoutPath);
+        } else if (item.imagePathCutout != cutoutPath) {
+          await _imageStore.deleteImage(item.imagePathCutout);
         }
       } on Object catch (error) {
         await _repository.failBackgroundRemoval(item.id, error);

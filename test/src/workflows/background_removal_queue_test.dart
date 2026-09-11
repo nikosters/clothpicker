@@ -97,6 +97,47 @@ void main() {
     expect(item?.backgroundRemovalAttempts, 2);
   });
 
+  test(
+    'redo replaces the file path so cached damaged cutouts are not reused',
+    () async {
+      final original = await _writeOriginal(temporaryDirectory);
+      await repository.upsertClothing(
+        ClothingDraft(
+          id: 'redo',
+          name: 'White shirt',
+          category: 'top',
+          imagePathOriginal: original.path,
+          backgroundRemovalStatus: 'queued',
+        ),
+      );
+      var fail = false;
+      final queue = BackgroundRemovalQueue(
+        repository: repository,
+        imageStore: imageStore,
+        removeBackground: (_) async {
+          if (fail) throw StateError('Model unavailable');
+          return _transparentPng();
+        },
+      );
+      addTearDown(queue.dispose);
+      await queue.drain();
+      final first = (await repository.getClothing('redo'))!.imagePathCutout!;
+      fail = true;
+      await queue.retryNow('redo');
+      expect((await repository.getClothing('redo'))!.imagePathCutout, first);
+      expect(await File(first).exists(), isTrue);
+      fail = false;
+      await queue.retryNow('redo');
+      final replacement = (await repository.getClothing(
+        'redo',
+      ))!.imagePathCutout!;
+      expect(replacement, isNot(first));
+      expect(await File(replacement).exists(), isTrue);
+      expect(await File(first).exists(), isFalse);
+      expect(await original.exists(), isTrue);
+    },
+  );
+
   test('startup leaves failed work stopped', () async {
     final original = await _writeOriginal(temporaryDirectory);
     await repository.upsertClothing(

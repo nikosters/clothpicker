@@ -1,78 +1,124 @@
-import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:clothpicker/src/workflows/background_removal.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 
 void main() {
-  test('request avoids unsupported transparent background option', () {
-    final request = buildBackgroundRemovalRequest('data:image/jpeg;base64,abc');
+  TestWidgetsFlutterBinding.ensureInitialized();
 
-    expect(request['model'], 'gpt-5.6-luna');
-    final tools = request['tools']! as List;
-    final imageTool = tools.single as Map;
-    expect(imageTool['type'], 'image_generation');
-    expect(imageTool['output_format'], 'png');
-    expect(imageTool.containsKey('background'), isFalse);
-
-    final input = request['input']! as List;
-    final content = (input.single as Map)['content']! as List;
-    expect((content.first as Map)['text'], contains('#FFFFFF'));
-  });
-
-  test(
-    'edge background becomes transparent without erasing white interior',
-    () {
-      final source = image.Image(width: 7, height: 7);
-      image.fill(source, color: image.ColorRgb8(255, 255, 255));
-      for (var y = 2; y <= 4; y++) {
-        for (var x = 2; x <= 4; x++) {
-          source.setPixelRgb(x, y, 20, 40, 180);
-        }
+  test('crops empty margins without changing white fabric or edge alpha', () {
+    final source = image.Image(width: 100, height: 100, numChannels: 4);
+    for (var y = 35; y < 65; y++) {
+      for (var x = 30; x < 70; x++) {
+        source.setPixelRgba(x, y, 250, 248, 245, 255);
       }
-      source.setPixelRgb(3, 3, 255, 255, 255);
-
-      final result = image.decodePng(
-        makeEdgeBackgroundTransparent(image.encodePng(source)),
-      )!;
-
-      expect(result.getPixel(0, 0).a, 0);
-      expect(result.getPixel(3, 2).a, 255);
-      expect(result.getPixel(3, 3).a, 255);
-    },
-  );
-
-  test('existing transparency is preserved', () {
-    final source = image.Image(width: 2, height: 2, numChannels: 4);
-    image.fill(source, color: image.ColorRgba8(20, 40, 60, 255));
-    source.setPixelRgba(0, 0, 20, 40, 60, 80);
-
+    }
+    source.setPixelRgba(30, 35, 200, 190, 180, 120);
     final result = image.decodePng(
-      makeEdgeBackgroundTransparent(image.encodePng(source)),
+      trimTransparentMargins(image.encodePng(source)),
     )!;
-
-    expect(result.getPixel(0, 0).a, 80);
-    expect(result.getPixel(1, 1).a, 255);
+    expect(result.width, 42);
+    expect(result.height, 32);
+    expect(result.getPixel(0, 0).a, 0);
+    expect(result.getPixel(1, 1).a, 120);
+    expect(result.getPixel(2, 2).a, 255);
+    expect(result.getPixel(2, 2).r, 250);
+    expect(result.getPixel(2, 2).g, 248);
+    expect(result.getPixel(2, 2).b, 245);
   });
 
-  test('extracts image bytes from generation output', () {
-    final encoded = base64Encode(const [1, 2, 3]);
-
+  test('rejects empty and corrupt cutouts', () {
     expect(
-      extractBackgroundRemovalImage({
-        'output': [
-          {'type': 'image_generation_call', 'result': encoded},
-        ],
-      }),
-      encoded,
+      () => trimTransparentMargins(
+        image.encodePng(image.Image(width: 10, height: 10, numChannels: 4)),
+      ),
+      throwsFormatException,
     );
-  });
-
-  test('invalid generated image fails clearly', () {
     expect(
-      () => makeEdgeBackgroundTransparent(Uint8List.fromList([1, 2, 3])),
+      () => trimTransparentMargins(Uint8List.fromList([1, 2, 3])),
       throwsFormatException,
     );
   });
+
+  test('preserves opaque source bounds and pale edge pixels', () {
+    final source = image.Image(width: 10, height: 20);
+    image.fill(source, color: image.ColorRgb8(255, 255, 255));
+    final result = image.decodePng(
+      trimTransparentMargins(image.encodePng(source)),
+    )!;
+    expect(result.width, 10);
+    expect(result.height, 20);
+    expect(result.getPixel(0, 0).a, 255);
+  });
+
+  test('bakes camera orientation before segmentation', () {
+    final source = image.Image(width: 20, height: 10);
+    source.exif.imageIfd.orientation = 6;
+    final result = image.decodePng(
+      prepareSegmentationImage(image.encodeJpg(source)),
+    )!;
+    expect(result.width, 10);
+    expect(result.height, 20);
+  });
+
+  test('bounds input size before sending to native segmentation', () {
+    final source = image.Image(width: 2400, height: 1200);
+    final result = image.decodePng(
+      prepareSegmentationImage(image.encodePng(source)),
+    )!;
+    expect(result.width, 2048);
+    expect(result.height, 1024);
+  });
+
+  test(
+    'removal uses the device channel and reports model download failures',
+    () async {
+      const channel = MethodChannel('clothpicker/subject_segmentation');
+      final directory = await Directory.systemTemp.createTemp(
+        'segmentation-test',
+      );
+      final photo = File('${directory.path}/original.png');
+      final source = image.Image(width: 20, height: 20, numChannels: 4);
+      source.setPixelRgba(10, 10, 255, 255, 255, 255);
+      await photo.writeAsBytes(image.encodePng(source));
+      addTearDown(() async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null);
+        await directory.delete(recursive: true);
+      });
+      var calls = 0;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls++;
+            expect(call.method, 'removeBackground');
+            expect(call.arguments, isA<Uint8List>());
+            if (calls == 1) {
+              throw PlatformException(
+                code: 'SEGMENTATION_FAILED',
+                message: 'The model is still downloading. Retry shortly.',
+              );
+            }
+            return image.encodePng(source);
+          });
+      const workflow = BackgroundRemovalWorkflow();
+      await expectLater(
+        workflow.removeBackground(photo),
+        throwsA(
+          isA<BackgroundRemovalException>().having(
+            (error) => error.message,
+            'message',
+            contains('downloading'),
+          ),
+        ),
+      );
+      final result = image.decodePng(
+        Uint8List.fromList(await workflow.removeBackground(photo)),
+      )!;
+      expect(result.width, 3);
+      expect(result.getPixel(1, 1).a, 255);
+      expect(result.getPixel(1, 1).r, 255);
+    },
+  );
 }

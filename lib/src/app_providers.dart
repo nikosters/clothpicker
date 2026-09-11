@@ -116,7 +116,7 @@ final clothingClassificationWorkflowProvider =
 final backgroundRemovalWorkflowProvider = Provider<BackgroundRemovalWorkflow>((
   ref,
 ) {
-  return BackgroundRemovalWorkflow(ref.watch(codexInferenceClientProvider));
+  return const BackgroundRemovalWorkflow();
 });
 
 final backgroundRemovalQueueProvider = Provider<BackgroundRemovalQueue>((ref) {

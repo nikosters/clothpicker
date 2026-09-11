@@ -55,7 +55,7 @@ void main() {
       ),
     );
 
-    expect(find.text('TURN'), findsOneWidget);
+    expect(find.byType(PaperTurntableBoard), findsOneWidget);
     expect(find.byTooltip('Pin Black tee'), findsOneWidget);
     await tester.tap(find.byTooltip('Pin Black tee'));
     expect(toggledId, 'item-1');
