@@ -349,6 +349,250 @@ void main() {
     },
   );
 
+  test('device polling recovers from DNS failure without a new code', () async {
+    var polls = 0;
+    final statuses = <String>[];
+    final store = _MemoryTokenStore();
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.endsWith('/deviceauth/token') && polls++ == 0) {
+              handler.reject(
+                DioException(
+                  requestOptions: options,
+                  type: DioExceptionType.connectionError,
+                  error: const SocketException(
+                    'Failed host lookup: auth.openai.com',
+                  ),
+                ),
+              );
+              return;
+            }
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: _authResponse(options),
+              ),
+            );
+          },
+        ),
+      );
+    final session = await CodexAuthService(
+      dio: dio,
+      tokenStore: store,
+    ).startDeviceSignIn();
+    final subscription = session.statusChanges.listen(statuses.add);
+    await session.complete();
+    expect(polls, 2);
+    expect(store.tokens?.accessToken, 'access');
+    expect(statuses.any((status) => status.contains('Retrying')), isTrue);
+    expect(statuses.join(), isNot(contains('DioException')));
+    session.cancel();
+    await subscription.cancel();
+  });
+
+  test(
+    'rate limits and exchange connection failures retain the approved code',
+    () async {
+      var polls = 0;
+      var exchanges = 0;
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              if (options.path.endsWith('/deviceauth/token') && polls++ == 0) {
+                handler.resolve(
+                  Response(
+                    requestOptions: options,
+                    statusCode: 429,
+                    headers: Headers.fromMap({
+                      'retry-after': ['1'],
+                    }),
+                    data: <String, Object?>{},
+                  ),
+                );
+                return;
+              }
+              if (options.path.endsWith('/oauth/token')) {
+                expect((options.data as Map)['code'], 'code');
+                if (exchanges++ == 0) {
+                  handler.reject(
+                    DioException(
+                      requestOptions: options,
+                      type: DioExceptionType.connectionError,
+                    ),
+                  );
+                  return;
+                }
+              }
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: _authResponse(options),
+                ),
+              );
+            },
+          ),
+        );
+      final store = _MemoryTokenStore();
+      final session = await CodexAuthService(
+        dio: dio,
+        tokenStore: store,
+      ).startDeviceSignIn();
+      await session.complete();
+      expect(polls, 2);
+      expect(exchanges, 2);
+      expect(store.tokens, isNotNull);
+      session.cancel();
+    },
+  );
+
+  test(
+    'cancelling polling stops retries and does not save credentials',
+    () async {
+      final store = _MemoryTokenStore();
+      final polled = Completer<void>();
+      var polls = 0;
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              final polling = options.path.endsWith('/deviceauth/token');
+              if (polling) {
+                polls++;
+                polled.complete();
+              }
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: polling ? 403 : 200,
+                  data: polling ? <String, Object?>{} : _authResponse(options),
+                ),
+              );
+            },
+          ),
+        );
+      final session = await CodexAuthService(
+        dio: dio,
+        tokenStore: store,
+      ).startDeviceSignIn();
+      final completion = session.complete();
+      final assertion = expectLater(
+        completion,
+        throwsA(isA<CodexDeviceAuthCancelled>()),
+      );
+      await polled.future;
+      session.cancel();
+      await assertion;
+      expect(polls, 1);
+      expect(store.tokens, isNull);
+    },
+  );
+
+  test('offline polling expires the code instead of extending it', () async {
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            if (options.path.endsWith('/deviceauth/usercode')) {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {..._authResponse(options), 'expires_in': 1},
+                ),
+              );
+            } else {
+              handler.reject(
+                DioException(
+                  requestOptions: options,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
+            }
+          },
+        ),
+      );
+    final session = await CodexAuthService(
+      dio: dio,
+      tokenStore: _MemoryTokenStore(),
+    ).startDeviceSignIn();
+    await expectLater(
+      session.complete(),
+      throwsA(
+        isA<CodexDeviceAuthException>().having(
+          (error) => error.message,
+          'message',
+          contains('expired'),
+        ),
+      ),
+    );
+    session.cancel();
+  });
+
+  test(
+    'concurrent refresh shares one request and retains tokens on network failure',
+    () async {
+      var requests = 0;
+      final store = _MemoryTokenStore()..tokens = _storedTokens();
+      final original = store.tokens;
+      final dio = Dio()
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) {
+              requests++;
+              handler.reject(
+                DioException(
+                  requestOptions: options,
+                  type: DioExceptionType.connectionError,
+                ),
+              );
+            },
+          ),
+        );
+      final service = CodexAuthService(dio: dio, tokenStore: store);
+      await Future.wait([
+        expectLater(service.refreshTokens(), throwsA(isA<DioException>())),
+        expectLater(service.refreshTokens(), throwsA(isA<DioException>())),
+      ]);
+      expect(requests, 1);
+      expect(store.tokens, same(original));
+    },
+  );
+
+  test('sign-out cannot be undone by an in-flight refresh', () async {
+    final started = Completer<void>();
+    final release = Completer<void>();
+    final store = _MemoryTokenStore()..tokens = _storedTokens();
+    final dio = Dio()
+      ..interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: _authResponse(options),
+              ),
+            );
+          },
+        ),
+      );
+    final service = CodexAuthService(dio: dio, tokenStore: store);
+    final refresh = service.refreshTokens();
+    final assertion = expectLater(refresh, throwsA(isA<StateError>()));
+    await started.future;
+    await service.signOut();
+    release.complete();
+    await assertion;
+    expect(store.tokens, isNull);
+  });
+
   test(
     'device-code sign-in explains when the account setting is off',
     () async {
@@ -403,6 +647,33 @@ class _MemoryTokenStore implements CodexTokenStore {
     this.tokens = tokens;
   }
 }
+
+Map<String, Object?> _authResponse(RequestOptions options) {
+  if (options.path.endsWith('/deviceauth/usercode')) {
+    return {
+      'device_auth_id': 'device',
+      'user_code': 'TEST-CODE',
+      'interval': 1,
+    };
+  }
+  if (options.path.endsWith('/deviceauth/token')) {
+    return {'authorization_code': 'code', 'code_verifier': 'verifier'};
+  }
+  return {
+    'access_token': 'access',
+    'refresh_token': 'refresh',
+    'id_token': 'id',
+    'expires_in': 3600,
+  };
+}
+
+CodexAuthTokens _storedTokens() => CodexAuthTokens(
+  accessToken: 'old-access',
+  refreshToken: 'old-refresh',
+  idToken: 'old-id',
+  expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
+  chatgptAccountId: 'account',
+);
 
 CodexAuthTokens _tokens() => CodexAuthTokens(
   accessToken: 'access',

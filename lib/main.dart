@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import 'src/app_providers.dart';
+import 'src/widgets/garment_image.dart';
 import 'src/auth/codex_auth_service.dart';
 import 'src/data/app_database.dart';
 import 'src/data/wardrobe_repository.dart';
@@ -16,17 +17,16 @@ import 'src/network/weather_service.dart';
 import 'src/workflows/clothing_classification.dart';
 import 'src/workflows/outfit_generation.dart';
 
-const _turntableInk = Color(0xFF231B15);
-const _turntablePaper = Color(0xFFF3EEDF);
-const _turntablePaperDark = Color(0xFFE3DBC7);
-const _turntableCoral = Color(0xFFFF6544);
-const _turntableCoralSoft = Color(0xFFFFB8A7);
-const _turntableAcid = Color(0xFFDFFF48);
+const _turntableInk = Color(0xFF24282B);
+const _turntablePaper = Color(0xFFF7F8FA);
+const _turntablePaperDark = Color(0xFFEEF0F3);
+const _turntableCoral = Color(0xFF597D00);
+const _turntableCoralSoft = Color(0xFFF6DDDA);
+const _turntableAcid = Color(0xFFBEF700);
 const _turntableError = Color(0xFF9B2C1B);
-const _turntableNight = Color(0xFF181613);
-const _turntableNightRaised = Color(0xFF2B2721);
-const _turntableNightInk = Color(0xFFF3EEDF);
-const _turntableNightOutline = Color(0xFFBDB3A1);
+const _turntableNight = Color(0xFF16191D);
+const _turntableNightRaised = Color(0xFF22262C);
+const _turntableNightInk = Color(0xFFF7F8FA);
 
 void main() {
   runApp(const ProviderScope(child: ClothpickerApp()));
@@ -41,47 +41,54 @@ class ClothpickerApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeControllerProvider);
     return MaterialApp.router(
       title: 'Clothpicker',
-      theme: _clothpickerTheme(Brightness.light),
-      darkTheme: _clothpickerTheme(Brightness.dark),
+      debugShowCheckedModeBanner: false,
+      theme: clothpickerTheme(Brightness.light),
+      darkTheme: clothpickerTheme(Brightness.dark),
       themeMode: themeMode,
       routerConfig: _router,
     );
   }
 }
 
-ThemeData _clothpickerTheme(Brightness brightness) {
+ThemeData clothpickerTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
   final canvas = isDark ? _turntableNight : _turntablePaper;
   final raised = isDark ? _turntableNightRaised : _turntablePaperDark;
   final ink = isDark ? _turntableNightInk : _turntableInk;
-  final outline = isDark ? _turntableNightOutline : _turntableInk;
-  final muted = isDark ? const Color(0xFFBDB3A1) : const Color(0xFF766D60);
-  final field = isDark ? const Color(0xFF211E1A) : const Color(0xFFF8F4EA);
+  final outline = isDark ? const Color(0xFF3B424C) : const Color(0xFFDCE1E7);
+  final muted = isDark ? const Color(0xFFADB5C0) : const Color(0xFF616B78);
+  final field = isDark ? const Color(0xFF1D2126) : const Color(0xFFF1F3F5);
   final colorScheme =
       ColorScheme.fromSeed(
         seedColor: _turntableCoral,
         brightness: brightness,
       ).copyWith(
-        primary: ink,
-        onPrimary: canvas,
+        primary: isDark ? _turntableAcid : ink,
+        onPrimary: isDark ? _turntableInk : canvas,
         primaryContainer: _turntableAcid,
         onPrimaryContainer: _turntableInk,
-        secondary: _turntableCoral,
-        onSecondary: _turntableInk,
-        secondaryContainer: _turntableCoralSoft,
-        onSecondaryContainer: _turntableInk,
+        secondary: isDark ? _turntableAcid : _turntableCoral,
+        onSecondary: isDark ? _turntableInk : Colors.white,
+        secondaryContainer: raised,
+        onSecondaryContainer: ink,
         tertiary: _turntableAcid,
         onTertiary: _turntableInk,
         surface: canvas,
         onSurface: ink,
+        surfaceContainerLowest: canvas,
+        surfaceContainerLow: field,
+        surfaceContainer: raised,
+        surfaceContainerHigh: raised,
         surfaceContainerHighest: raised,
+        errorContainer: isDark ? const Color(0xFF442824) : _turntableCoralSoft,
+        onErrorContainer: isDark ? const Color(0xFFFFB4A8) : _turntableError,
         onSurfaceVariant: muted,
         error: isDark ? const Color(0xFFFF8973) : _turntableError,
         onError: isDark ? _turntableInk : _turntablePaper,
         outline: outline,
         outlineVariant: isDark
-            ? const Color(0xFF5D564B)
-            : const Color(0xFF8E8474),
+            ? const Color(0xFF3B424C)
+            : const Color(0xFFDCE1E7),
         shadow: Colors.black,
       );
   final base = ThemeData(useMaterial3: true, colorScheme: colorScheme);
@@ -90,40 +97,40 @@ ThemeData _clothpickerTheme(Brightness brightness) {
   );
   final displayText = base.textTheme.copyWith(
     displayLarge: base.textTheme.displayLarge?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -2,
     ),
     displayMedium: base.textTheme.displayMedium?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -1.5,
     ),
     headlineLarge: base.textTheme.headlineLarge?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -1,
     ),
     headlineMedium: base.textTheme.headlineMedium?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -.7,
     ),
     headlineSmall: base.textTheme.headlineSmall?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -.4,
     ),
     titleLarge: base.textTheme.titleLarge?.copyWith(
-      fontFamily: 'serif',
+      fontFamily: 'Roboto',
       fontWeight: FontWeight.w700,
       letterSpacing: -.3,
     ),
     titleMedium: base.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
     ),
     labelLarge: base.textTheme.labelLarge?.copyWith(
-      fontWeight: FontWeight.w800,
+      fontWeight: FontWeight.w600,
       letterSpacing: .25,
     ),
   );
@@ -140,28 +147,26 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       shape: Border(bottom: BorderSide(color: outline)),
       titleTextStyle: TextStyle(
         color: ink,
-        fontFamily: 'serif',
+        fontFamily: 'Roboto',
         fontSize: 28,
         fontWeight: FontWeight.w700,
         letterSpacing: -1,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 70,
+      height: 76,
       elevation: 0,
       backgroundColor: canvas,
-      indicatorColor: _turntableAcid,
+      indicatorColor: Colors.transparent,
       indicatorShape: squareShape,
       iconTheme: WidgetStateProperty.resolveWith((states) {
-        return IconThemeData(
-          color: states.contains(WidgetState.selected) ? _turntableInk : ink,
-        );
+        return IconThemeData(color: ink);
       }),
       labelTextStyle: WidgetStateProperty.resolveWith((states) {
         return TextStyle(
           color: states.contains(WidgetState.selected) ? ink : muted,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
           letterSpacing: .5,
         );
       }),
@@ -170,7 +175,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       color: canvas,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black,
-      elevation: 3,
+      elevation: 0,
       margin: const EdgeInsets.symmetric(vertical: 4),
       shape: RoundedRectangleBorder(
         borderRadius: const BorderRadius.all(Radius.circular(4)),
@@ -182,7 +187,12 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       selectedColor: _turntableAcid,
       disabledColor: raised,
       checkmarkColor: _turntableInk,
-      labelStyle: TextStyle(color: ink, fontWeight: FontWeight.w700),
+      labelStyle: WidgetStateTextStyle.resolveWith(
+        (states) => TextStyle(
+          color: states.contains(WidgetState.selected) ? _turntableInk : ink,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
       secondaryLabelStyle: const TextStyle(
         color: _turntableInk,
         fontWeight: FontWeight.w700,
@@ -193,13 +203,13 @@ ThemeData _clothpickerTheme(Brightness brightness) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(48, 48),
-        backgroundColor: ink,
-        foregroundColor: canvas,
+        backgroundColor: isDark ? raised : ink,
+        foregroundColor: isDark ? ink : canvas,
         disabledBackgroundColor: raised,
         disabledForegroundColor: muted,
         shape: squareShape,
         textStyle: const TextStyle(
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           letterSpacing: .35,
         ),
       ),
@@ -211,7 +221,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
         side: BorderSide(color: outline, width: 1.3),
         shape: squareShape,
         textStyle: const TextStyle(
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w600,
           letterSpacing: .25,
         ),
       ),
@@ -220,7 +230,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       style: TextButton.styleFrom(
         foregroundColor: ink,
         shape: squareShape,
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
+        textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -230,7 +240,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       filled: true,
       fillColor: field,
       labelStyle: TextStyle(color: muted),
-      floatingLabelStyle: TextStyle(color: ink, fontWeight: FontWeight.w800),
+      floatingLabelStyle: TextStyle(color: ink, fontWeight: FontWeight.w600),
       border: OutlineInputBorder(
         borderRadius: const BorderRadius.all(Radius.circular(4)),
         borderSide: BorderSide(color: outline),
@@ -239,9 +249,9 @@ ThemeData _clothpickerTheme(Brightness brightness) {
         borderRadius: const BorderRadius.all(Radius.circular(4)),
         borderSide: BorderSide(color: outline),
       ),
-      focusedBorder: const OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(4)),
-        borderSide: BorderSide(color: _turntableCoral, width: 2),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(4)),
+        borderSide: BorderSide(color: colorScheme.primary, width: 2),
       ),
     ),
     searchBarTheme: SearchBarThemeData(
@@ -257,7 +267,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       shape: squareShape,
       titleTextStyle: TextStyle(
         color: ink,
-        fontFamily: 'serif',
+        fontFamily: 'Roboto',
         fontSize: 24,
         fontWeight: FontWeight.w700,
       ),
@@ -275,19 +285,17 @@ ThemeData _clothpickerTheme(Brightness brightness) {
     tabBarTheme: TabBarThemeData(
       labelColor: ink,
       unselectedLabelColor: muted,
-      indicatorColor: _turntableCoral,
+      indicatorColor: isDark ? _turntableAcid : _turntableCoral,
       indicatorSize: TabBarIndicatorSize.tab,
       dividerColor: outline,
       labelStyle: const TextStyle(
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w600,
         letterSpacing: .3,
       ),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: isDark ? _turntableNightInk : _turntableInk,
-      contentTextStyle: TextStyle(
-        color: isDark ? _turntableInk : _turntablePaper,
-      ),
+      backgroundColor: isDark ? raised : _turntableInk,
+      contentTextStyle: TextStyle(color: _turntablePaper),
       actionTextColor: _turntableAcid,
       behavior: SnackBarBehavior.floating,
       shape: squareShape,
@@ -303,7 +311,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       shape: squareShape,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: _turntableCoral,
+      color: colorScheme.primary,
       linearTrackColor: raised,
       circularTrackColor: raised,
     ),
@@ -316,10 +324,10 @@ ThemeData _clothpickerTheme(Brightness brightness) {
       }),
     ),
     sliderTheme: SliderThemeData(
-      activeTrackColor: _turntableCoral,
+      activeTrackColor: colorScheme.primary,
       inactiveTrackColor: raised,
       thumbColor: ink,
-      overlayColor: _turntableCoralSoft,
+      overlayColor: colorScheme.primary.withValues(alpha: .12),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
@@ -334,7 +342,7 @@ ThemeData _clothpickerTheme(Brightness brightness) {
         side: WidgetStatePropertyAll(BorderSide(color: outline)),
         shape: const WidgetStatePropertyAll(squareShape),
         textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontWeight: FontWeight.w800),
+          TextStyle(fontWeight: FontWeight.w600),
         ),
       ),
     ),
@@ -389,7 +397,12 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title), actions: actions),
+      appBar: AppBar(
+        toolbarHeight: 76,
+        titleSpacing: 20,
+        title: Text(title),
+        actions: actions,
+      ),
       body: SafeArea(child: child),
       bottomNavigationBar: DecoratedBox(
         decoration: BoxDecoration(
@@ -412,14 +425,19 @@ class AppShell extends StatelessWidget {
           destinations: const [
             NavigationDestination(
               icon: Icon(Icons.checkroom_outlined),
+              selectedIcon: _SelectedNavigationIcon(Icons.checkroom_outlined),
               label: 'Wardrobe',
             ),
             NavigationDestination(
-              icon: Icon(Icons.rotate_right_outlined),
+              icon: Icon(Icons.dry_cleaning_outlined),
+              selectedIcon: _SelectedNavigationIcon(
+                Icons.dry_cleaning_outlined,
+              ),
               label: 'Outfits',
             ),
             NavigationDestination(
               icon: Icon(Icons.settings_outlined),
+              selectedIcon: _SelectedNavigationIcon(Icons.settings_outlined),
               label: 'Settings',
             ),
           ],
@@ -440,6 +458,21 @@ class AppShell extends StatelessWidget {
   }
 }
 
+class _SelectedNavigationIcon extends StatelessWidget {
+  const _SelectedNavigationIcon(this.icon);
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, color: Theme.of(context).colorScheme.onSurface),
+      const SizedBox(height: 5),
+      Container(width: 24, height: 3, color: _turntableAcid),
+    ],
+  );
+}
+
 class WardrobeScreen extends ConsumerStatefulWidget {
   const WardrobeScreen({super.key});
 
@@ -449,7 +482,8 @@ class WardrobeScreen extends ConsumerStatefulWidget {
 
 class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
   final _searchController = TextEditingController();
-  final _pageController = PageController(viewportFraction: 0.82);
+  PageController _pageController = PageController();
+  String? _visibleItemIds;
   bool _showSearch = false;
   int _selectedIndex = 0;
   String? _category;
@@ -521,23 +555,79 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                 onChanged: (_) => setState(() => _selectedIndex = 0),
               ),
             ),
-          SizedBox(
-            height: 68,
-            child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          Container(
+            height: 56,
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ),
+            child: ListView.builder(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               scrollDirection: Axis.horizontal,
               itemCount: _wardrobeCategories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final choice = _wardrobeCategories[index];
-                return ChoiceChip(
-                  selected: _category == choice.value,
-                  avatar: Icon(choice.icon, size: 19),
-                  label: Text(choice.label),
-                  onSelected: (_) => setState(() {
-                    _category = choice.value;
-                    _selectedIndex = 0;
-                  }),
+                final selected = _category == choice.value;
+                final colors = Theme.of(context).colorScheme;
+                return Semantics(
+                  selected: selected,
+                  child: InkWell(
+                    onTap: () => setState(() {
+                      _category = choice.value;
+                      _selectedIndex = 0;
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? (Theme.of(context).brightness == Brightness.dark
+                                  ? colors.surfaceContainerHighest
+                                  : colors.onSurface)
+                            : null,
+                        border: Border(
+                          bottom: BorderSide(
+                            color: selected
+                                ? _turntableAcid
+                                : Colors.transparent,
+                            width: 3,
+                          ),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          if (choice.value != null) ...[
+                            Icon(
+                              choice.icon,
+                              size: 23,
+                              color: selected
+                                  ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? colors.onSurface
+                                        : colors.surface)
+                                  : colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 9),
+                          ],
+                          Text(
+                            choice.label,
+                            style: TextStyle(
+                              color: selected
+                                  ? (Theme.of(context).brightness ==
+                                            Brightness.dark
+                                        ? colors.onSurface
+                                        : colors.surface)
+                                  : colors.onSurfaceVariant,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 );
               },
             ),
@@ -569,20 +659,46 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                 final selectedIndex = _selectedIndex < rows.length
                     ? _selectedIndex
                     : 0;
+                final visibleItemIds = rows.map((item) => item.id).join();
+                if (_visibleItemIds != visibleItemIds) {
+                  _visibleItemIds = visibleItemIds;
+                  final previousController = _pageController;
+                  _pageController = PageController(initialPage: selectedIndex);
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => previousController.dispose(),
+                  );
+                }
                 final selected = rows[selectedIndex];
                 return ListView(
                   padding: const EdgeInsets.only(bottom: 20),
                   children: [
                     SizedBox(
-                      height: 338,
+                      height: (MediaQuery.sizeOf(context).height * .39).clamp(
+                        260.0,
+                        520.0,
+                      ),
                       child: PageView.builder(
+                        key: ValueKey(rows.map((item) => item.id).join()),
                         controller: _pageController,
                         itemCount: rows.length,
                         onPageChanged: (index) =>
                             setState(() => _selectedIndex = index),
                         itemBuilder: (context, index) => _WardrobeSlide(
                           item: rows[index],
-                          selected: index == selectedIndex,
+                          index: index,
+                          total: rows.length,
+                          onPrevious: index > 0
+                              ? () => _pageController.previousPage(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                )
+                              : null,
+                          onNext: index < rows.length - 1
+                              ? () => _pageController.nextPage(
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOut,
+                                )
+                              : null,
                           onRetry: () => ref
                               .read(backgroundRemovalQueueProvider)
                               .retryNow(rows[index].id),
@@ -609,20 +725,6 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                         key: ValueKey(selected.id),
                         item: selected,
                         repository: repository,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _WardrobeStats(
-                        total: rows.length,
-                        category: _category,
-                        ready: rows
-                            .where(
-                              (item) =>
-                                  item.backgroundRemovalStatus == 'complete',
-                            )
-                            .length,
                       ),
                     ),
                   ],
@@ -681,99 +783,82 @@ class _WardrobeCategory {
 class _WardrobeSlide extends StatelessWidget {
   const _WardrobeSlide({
     required this.item,
-    required this.selected,
+    required this.index,
+    required this.total,
     required this.onRetry,
+    this.onPrevious,
+    this.onNext,
   });
-
   final ClothingItem item;
-  final bool selected;
+  final int index;
+  final int total;
   final VoidCallback onRetry;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
 
   @override
   Widget build(BuildContext context) {
-    final imagePath =
-        item.imagePathCutout ?? item.thumbnailPath ?? item.imagePathOriginal;
-    final showBackgroundStatus = const {
-      'queued',
-      'processing',
-      'failed',
-    }.contains(item.backgroundRemovalStatus);
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 220),
-      padding: EdgeInsets.fromLTRB(6, selected ? 2 : 18, 6, selected ? 2 : 18),
-      child: InkWell(
-        onTap: () => context.push<void>('/clothing/${item.id}'),
-        borderRadius: BorderRadius.circular(4),
-        child: Card(
-          margin: EdgeInsets.zero,
-          elevation: selected ? 3 : 0,
-          shadowColor: _turntableInk,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(4),
-            side: BorderSide(color: _turntableInk, width: selected ? 1.8 : 1),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [_turntablePaper, _turntablePaperDark],
-                  ),
-                ),
+    final colors = Theme.of(context).colorScheme;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        ColoredBox(
+          color: colors.surfaceContainerHighest.withValues(alpha: .45),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(48, 28, 48, 22),
+          child: InkWell(
+            onTap: () => context.push<void>('/clothing/${item.id}'),
+            child: Hero(
+              tag: 'clothing-${item.id}',
+              child: GarmentImage(
+                originalPath: item.imagePathOriginal,
+                cutoutPath: item.imagePathCutout,
               ),
-              Padding(
-                padding: const EdgeInsets.all(22),
-                child: Hero(
-                  tag: 'clothing-${item.id}',
-                  child: Image.file(
-                    File(imagePath),
-                    fit: item.imagePathCutout == null
-                        ? BoxFit.cover
-                        : BoxFit.contain,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.image_not_supported_outlined),
-                  ),
-                ),
-              ),
-              if (showBackgroundStatus)
-                Positioned(
-                  left: 14,
-                  top: 14,
-                  child: _BackgroundStatusPill(item: item, onRetry: onRetry),
-                ),
-              Positioned(
-                right: 14,
-                bottom: 14,
-                child: Material(
-                  color: selected ? _turntableAcid : _turntablePaper,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(3),
-                    side: const BorderSide(color: _turntableInk),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 7,
-                    ),
-                    child: Text(
-                      '${item.name}  •  ${item.category}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.labelLarge?.copyWith(color: _turntableInk),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-      ),
+        Positioned(
+          left: 20,
+          top: 18,
+          child: Text(
+            '${(index + 1).toString().padLeft(2, '0')} / ${total.toString().padLeft(2, '0')}',
+            style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: IconButton.outlined(
+              tooltip: 'Previous item',
+              onPressed: onPrevious,
+              icon: const Icon(Icons.chevron_left, size: 28),
+            ),
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: IconButton.outlined(
+              tooltip: 'Next item',
+              onPressed: onNext,
+              icon: const Icon(Icons.chevron_right, size: 28),
+            ),
+          ),
+        ),
+        if (const {
+          'queued',
+          'processing',
+          'failed',
+        }.contains(item.backgroundRemovalStatus))
+          Positioned(
+            right: 16,
+            bottom: 12,
+            child: _BackgroundStatusPill(item: item, onRetry: onRetry),
+          ),
+      ],
     );
   }
 }
@@ -785,13 +870,14 @@ class _BackgroundStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final failed = item.backgroundRemovalStatus == 'failed';
     final processing = item.backgroundRemovalStatus == 'processing';
     return Material(
-      color: failed ? _turntableCoralSoft : _turntableAcid,
+      color: failed ? colors.errorContainer : colors.surfaceContainerHighest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(3),
-        side: const BorderSide(color: _turntableInk),
+        side: BorderSide(color: colors.outline),
       ),
       child: InkWell(
         onTap: failed ? onRetry : null,
@@ -810,7 +896,7 @@ class _BackgroundStatusPill extends StatelessWidget {
                 Icon(
                   failed ? Icons.refresh : Icons.schedule,
                   size: 16,
-                  color: failed ? _turntableError : _turntableInk,
+                  color: failed ? colors.onErrorContainer : colors.onSurface,
                 ),
               const SizedBox(width: 7),
               Text(
@@ -819,9 +905,9 @@ class _BackgroundStatusPill extends StatelessWidget {
                     : processing
                     ? 'Removing background'
                     : 'Waiting in queue',
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: _turntableInk),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: failed ? colors.onErrorContainer : colors.onSurface,
+                ),
               ),
             ],
           ),
@@ -837,53 +923,59 @@ class _WardrobeThumbnailRail extends StatelessWidget {
     required this.selectedIndex,
     required this.onSelected,
   });
-
   final List<ClothingItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 76,
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      height: 74,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outline)),
+      ),
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 5),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 9),
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final item = items[index];
           final selected = index == selectedIndex;
-          final path =
-              item.imagePathCutout ??
-              item.thumbnailPath ??
-              item.imagePathOriginal;
-          return GestureDetector(
-            onTap: () => onSelected(index),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 58,
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: _turntablePaper,
-                borderRadius: BorderRadius.circular(3),
-                border: Border.all(
-                  color: selected ? _turntableCoral : _turntableInk,
-                  width: selected ? 3 : 1.2,
-                ),
-                boxShadow: selected
-                    ? const [
-                        BoxShadow(color: _turntableInk, offset: Offset(3, 3)),
-                      ]
-                    : null,
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(1),
-                child: Image.file(
-                  File(path),
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) =>
-                      const Icon(Icons.checkroom_outlined),
+          return Semantics(
+            selected: selected,
+            label: item.name,
+            child: Tooltip(
+              message: item.name,
+              child: InkWell(
+                onTap: () => onSelected(index),
+                child: Container(
+                  width: 58,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHighest.withValues(alpha: .4),
+                    border: Border.all(
+                      color: selected ? colors.onSurface : colors.outline,
+                    ),
+                  ),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: GarmentImage(
+                          originalPath:
+                              item.thumbnailPath ?? item.imagePathOriginal,
+                          cutoutPath: item.imagePathCutout,
+                        ),
+                      ),
+                      if (selected)
+                        Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(height: 3, color: _turntableAcid),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -909,62 +1001,55 @@ class _WardrobeItemPanel extends StatelessWidget {
     final seasons = repository.decodeListField(item.seasonTags);
     final materials = repository.decodeListField(item.materials);
     final colors = repository.decodeListField(item.primaryColors);
-    return Card(
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: BorderSide(color: Theme.of(context).colorScheme.outline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(item.name, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 3),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 3),
+          Text(
+            [item.category, item.subCategory]
+                .whereType<String>()
+                .where((value) => value.isNotEmpty)
+                .join('  •  '),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+          if ((item.description ?? '').isNotEmpty) ...[
+            const SizedBox(height: 10),
             Text(
-              [item.category, item.subCategory]
-                  .whereType<String>()
-                  .where((value) => value.isNotEmpty)
-                  .join('  •  '),
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if ((item.description ?? '').isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                item.description!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: [
-                if (seasons.isNotEmpty)
-                  _MetadataChip(Icons.eco_outlined, seasons.join(', ')),
-                if (colors.isNotEmpty)
-                  _MetadataChip(Icons.palette_outlined, colors.join(', ')),
-                if (materials.isNotEmpty)
-                  _MetadataChip(Icons.texture_outlined, materials.join(', ')),
-                if (item.availability != 'available')
-                  _MetadataChip(Icons.info_outline, item.availability),
-              ],
-            ),
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => context.push<void>('/clothing/${item.id}'),
-                icon: const Icon(Icons.open_in_new_outlined),
-                label: const Text('Open item'),
-              ),
+              item.description!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
           ],
-        ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              if (seasons.isNotEmpty)
+                _MetadataChip(Icons.eco_outlined, seasons.join(', ')),
+              if (colors.isNotEmpty)
+                _MetadataChip(Icons.palette_outlined, colors.join(', ')),
+              if (materials.isNotEmpty)
+                _MetadataChip(Icons.texture_outlined, materials.join(', ')),
+              if (item.availability != 'available')
+                _MetadataChip(Icons.info_outline, item.availability),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => context.push<void>('/clothing/${item.id}'),
+              icon: const Icon(Icons.open_in_new_outlined),
+              label: const Text('Open item'),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -977,86 +1062,16 @@ class _MetadataChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Chip(
-    avatar: Icon(icon, size: 17, color: _turntableInk),
-    label: Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: _turntableInk),
+    avatar: Icon(
+      icon,
+      size: 18,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
     ),
-    side: const BorderSide(color: _turntableInk),
-    backgroundColor: _turntableAcid,
-  );
-}
-
-class _WardrobeStats extends StatelessWidget {
-  const _WardrobeStats({
-    required this.total,
-    required this.category,
-    required this.ready,
-  });
-  final int total;
-  final String? category;
-  final int ready;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      color: colors.surfaceContainerHighest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: BorderSide(color: colors.outline),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-        child: Row(
-          children: [
-            Expanded(
-              child: _WardrobeStat(Icons.checkroom_outlined, '$total', 'items'),
-            ),
-            const VerticalDivider(),
-            Expanded(
-              child: _WardrobeStat(
-                Icons.category_outlined,
-                category ?? 'all',
-                'category',
-              ),
-            ),
-            const VerticalDivider(),
-            Expanded(
-              child: _WardrobeStat(Icons.content_cut, '$ready', 'cutouts'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WardrobeStat extends StatelessWidget {
-  const _WardrobeStat(this.icon, this.value, this.label);
-  final IconData icon;
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Icon(icon, size: 20),
-      const SizedBox(width: 7),
-      Flexible(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(value, maxLines: 1, overflow: TextOverflow.ellipsis),
-            Text(label, style: Theme.of(context).textTheme.labelSmall),
-          ],
-        ),
-      ),
-    ],
+    label: Text(label, style: const TextStyle(fontWeight: FontWeight.w400)),
+    side: BorderSide(color: Theme.of(context).colorScheme.outline),
+    backgroundColor: Theme.of(
+      context,
+    ).colorScheme.surfaceContainerHighest.withValues(alpha: .45),
   );
 }
 
@@ -1288,9 +1303,11 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
             aspectRatio: 1,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: _turntablePaperDark,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: _turntableInk, width: 1.5),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
               child: _image == null
                   ? const Icon(Icons.add_photo_alternate_outlined, size: 48)
@@ -1362,9 +1379,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
                   : (value) => setState(() => _removeBackground = value),
               secondary: const Icon(Icons.content_cut_outlined),
               title: const Text('Remove photo background'),
-              subtitle: const Text(
-                'Optional. This sends one more AI request after saving.',
-              ),
+              subtitle: const Text('Processed on your device after saving.'),
             ),
           ),
           const SizedBox(height: 16),
@@ -1509,6 +1524,8 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
   bool _loadedNotes = false;
   bool _savingNotes = false;
   bool _reclassifying = false;
+  bool _removingBackground = false;
+  bool _showOriginal = false;
   late Future<ClothingItem?> _itemFuture;
 
   @override
@@ -1558,22 +1575,57 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                 aspectRatio: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: _turntablePaperDark,
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: _turntableInk, width: 1.5),
-                  ),
-                  child: Image.file(
-                    File(
-                      item.imagePathCutout ??
-                          item.thumbnailPath ??
-                          item.imagePathOriginal,
+                    border: Border.all(
+                      color: Theme.of(context).colorScheme.outline,
                     ),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        const Icon(Icons.image_not_supported_outlined),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: GarmentImage(
+                      originalPath: item.imagePathOriginal,
+                      cutoutPath: _showOriginal ? null : item.imagePathCutout,
+                    ),
                   ),
                 ),
               ),
+              if (item.imagePathCutout != null)
+                TextButton(
+                  onPressed: () =>
+                      setState(() => _showOriginal = !_showOriginal),
+                  child: Text(_showOriginal ? 'Show cutout' : 'Show original'),
+                ),
+              OutlinedButton.icon(
+                onPressed: _removingBackground
+                    ? null
+                    : () => _removeItemBackground(item),
+                icon: _removingBackground
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.content_cut),
+                label: Text(
+                  _removingBackground
+                      ? 'Removing background'
+                      : item.imagePathCutout == null
+                      ? 'Remove background'
+                      : 'Redo cutout',
+                ),
+              ),
+              if (item.backgroundRemovalError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    item.backgroundRemovalError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 16),
               _ItemMetadata(item: item),
               const SizedBox(height: 16),
@@ -1678,6 +1730,21 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
         },
       ),
     );
+  }
+
+  Future<void> _removeItemBackground(ClothingItem item) async {
+    setState(() => _removingBackground = true);
+    try {
+      await ref.read(backgroundRemovalQueueProvider).retryNow(item.id);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _removingBackground = false;
+          _showOriginal = false;
+        });
+        _reload();
+      }
+    }
   }
 
   Future<ClothingItem?> _loadItem() {
@@ -2412,9 +2479,11 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
           _TurntableHeader(brief: _briefLabel, onEditBrief: _showBriefEditor),
           const SizedBox(height: 14),
           if (_loading) ...[
-            const LinearProgressIndicator(
-              color: _turntableCoral,
-              backgroundColor: _turntablePaperDark,
+            LinearProgressIndicator(
+              color: Theme.of(context).colorScheme.primary,
+              backgroundColor: Theme.of(
+                context,
+              ).colorScheme.surfaceContainerHighest,
             ),
             const SizedBox(height: 10),
           ],
@@ -2443,7 +2512,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                     minimumSize: const Size.fromHeight(52),
                     backgroundColor: _turntableAcid,
                     foregroundColor: _turntableInk,
-                    disabledBackgroundColor: _turntablePaperDark,
+                    disabledBackgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.surfaceContainerHighest,
                     shape: const RoundedRectangleBorder(
                       borderRadius: BorderRadius.all(Radius.circular(4)),
                       side: BorderSide(color: _turntableInk, width: 1.5),
@@ -2457,9 +2528,9 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                         )
                       : const Icon(Icons.rotate_right),
                   label: Text(
-                    _hasGenerated ? 'Turn another quarter' : 'Turn a look',
+                    _hasGenerated ? 'Turn another quarter' : 'Outfit brief',
                     style: const TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       letterSpacing: .4,
                     ),
                   ),
@@ -2770,17 +2841,17 @@ class _TurntableHeader extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Turn a look',
+                    'Outfit brief',
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                       color: ink,
-                      fontFamily: 'serif',
+                      fontFamily: 'Roboto',
                       fontWeight: FontWeight.w700,
                       letterSpacing: -1,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    brief.toUpperCase(),
+                    brief,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -2834,44 +2905,15 @@ class PaperTurntableBoard extends StatelessWidget {
     }
     return Semantics(
       container: true,
-      label: 'Paper turntable outfit board',
+      label: 'Outfit board',
       child: Container(
         decoration: BoxDecoration(
-          color: _turntablePaperDark,
-          border: Border.all(color: _turntableInk, width: 1.5),
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
           borderRadius: BorderRadius.circular(4),
-          boxShadow: const [
-            BoxShadow(color: _turntableInk, offset: Offset(5, 6)),
-          ],
         ),
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 12, 0),
-              child: Row(
-                children: [
-                  const Text(
-                    'STUDIO BOARD',
-                    style: TextStyle(
-                      color: _turntableInk,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                  const Spacer(),
-                  Text(
-                    loading ? 'TURNING' : 'BOARD ${quarterTurns + 1}',
-                    style: const TextStyle(
-                      color: _turntableInk,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: .8,
-                    ),
-                  ),
-                ],
-              ),
-            ),
             AspectRatio(
               aspectRatio: .94,
               child: LayoutBuilder(
@@ -2896,10 +2938,10 @@ class PaperTurntableBoard extends StatelessWidget {
     final radius = math.min(size.width, size.height) * .34;
     final turnAngle = quarterTurns * math.pi / 2;
     const placeholders = [
-      ('LAYER', Icons.checkroom_outlined),
-      ('TOP', Icons.dry_cleaning_outlined),
-      ('BOTTOM', Icons.view_agenda_outlined),
-      ('FINISH', Icons.ice_skating_outlined),
+      ('Layer', Icons.checkroom_outlined),
+      ('Top', Icons.dry_cleaning_outlined),
+      ('Bottom', Icons.view_agenda_outlined),
+      ('Shoes', Icons.ice_skating_outlined),
     ];
 
     return Stack(
@@ -2910,7 +2952,11 @@ class PaperTurntableBoard extends StatelessWidget {
             turns: quarterTurns * .25,
             duration: const Duration(milliseconds: 650),
             curve: Curves.easeOutBack,
-            child: CustomPaint(painter: const _PaperTurntableDialPainter()),
+            child: CustomPaint(
+              painter: _PaperTurntableDialPainter(
+                Theme.of(context).colorScheme.outline,
+              ),
+            ),
           ),
         ),
         Positioned(
@@ -2920,34 +2966,18 @@ class PaperTurntableBoard extends StatelessWidget {
           height: 98,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: _turntableCoral,
+              color: Theme.of(context).colorScheme.surface,
               shape: BoxShape.circle,
-              border: Border.all(color: _turntableInk, width: 1.5),
+              border: Border.all(color: Theme.of(context).colorScheme.outline),
               boxShadow: const [
                 BoxShadow(color: Color(0x33231B15), offset: Offset(3, 4)),
               ],
             ),
             child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'TURN',
-                    style: TextStyle(
-                      color: _turntableInk,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                  Text(
-                    '¼',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: _turntableInk,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
+              child: Icon(
+                Icons.checkroom_outlined,
+                color: Theme.of(context).colorScheme.onSurface,
+                size: 30,
               ),
             ),
           ),
@@ -2969,9 +2999,13 @@ class PaperTurntableBoard extends StatelessWidget {
           Positioned.fill(
             child: IgnorePointer(
               child: ColoredBox(
-                color: _turntablePaperDark.withValues(alpha: .34),
-                child: const Center(
-                  child: CircularProgressIndicator(color: _turntableInk),
+                color: Theme.of(
+                  context,
+                ).colorScheme.surfaceContainerHighest.withValues(alpha: .34),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    color: Theme.of(context).colorScheme.onSurface,
+                  ),
                 ),
               ),
             ),
@@ -2986,9 +3020,9 @@ class PaperTurntableBoard extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: _turntableInk,
-                fontFamily: 'serif',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
+                fontFamily: 'Roboto',
                 fontSize: 13,
                 fontStyle: FontStyle.italic,
                 fontWeight: FontWeight.w700,
@@ -3026,7 +3060,7 @@ class PaperTurntableBoard extends StatelessWidget {
       width: cardWidth,
       height: cardHeight,
       child: Transform.rotate(
-        angle: index.isEven ? -.055 : .05,
+        angle: 0,
         child: item == null
             ? _TurntablePlaceholderCard(
                 label: placeholder.$1,
@@ -3045,8 +3079,8 @@ class PaperTurntableBoard extends StatelessWidget {
   Widget _linearBoard(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: _turntablePaperDark,
-        border: Border.all(color: _turntableInk, width: 1.5),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        border: Border.all(color: Theme.of(context).colorScheme.outline),
         borderRadius: BorderRadius.circular(4),
       ),
       child: Padding(
@@ -3057,7 +3091,7 @@ class PaperTurntableBoard extends StatelessWidget {
             Text(
               title ?? 'Turntable outfit',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: _turntableInk,
+                color: Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -3089,22 +3123,23 @@ class PaperTurntableBoard extends StatelessWidget {
 }
 
 class _PaperTurntableDialPainter extends CustomPainter {
-  const _PaperTurntableDialPainter();
+  const _PaperTurntableDialPainter(this.ink);
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = math.min(size.width, size.height) * .43;
     final paint = Paint()
-      ..color = _turntableInk
+      ..color = ink
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.3;
     canvas.drawCircle(center, radius, paint);
     paint
       ..strokeWidth = 1
-      ..color = _turntableInk.withValues(alpha: .55);
+      ..color = ink.withValues(alpha: .55);
     canvas.drawCircle(center, radius * .7, paint);
-    paint.color = _turntableInk.withValues(alpha: .28);
+    paint.color = ink.withValues(alpha: .28);
     canvas.drawCircle(center, radius * .39, paint);
     for (var index = 0; index < 16; index++) {
       final angle = index * math.pi / 8;
@@ -3116,7 +3151,8 @@ class _PaperTurntableDialPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PaperTurntableDialPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PaperTurntableDialPainter oldDelegate) =>
+      oldDelegate.ink != ink;
 }
 
 class _TurntablePlaceholderCard extends StatelessWidget {
@@ -3129,8 +3165,8 @@ class _TurntablePlaceholderCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: _turntablePaper,
-        border: Border.all(color: _turntableInk),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border.all(color: Theme.of(context).colorScheme.onSurface),
         boxShadow: const [
           BoxShadow(color: Color(0x33231B15), offset: Offset(4, 5)),
         ],
@@ -3144,16 +3180,18 @@ class _TurntablePlaceholderCard extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: 31,
-                  color: _turntableInk.withValues(alpha: .38),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .38),
                 ),
               ),
             ),
             Text(
               label,
-              style: const TextStyle(
-                color: _turntableInk,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurface,
                 fontSize: 8,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 letterSpacing: .8,
               ),
             ),
@@ -3188,9 +3226,9 @@ class _TurntableGarmentCard extends StatelessWidget {
       child: Tooltip(
         message: action,
         child: Material(
-          color: _turntablePaper,
-          shape: const RoundedRectangleBorder(
-            side: BorderSide(color: _turntableInk),
+          color: Theme.of(context).colorScheme.surface,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: Theme.of(context).colorScheme.onSurface),
           ),
           elevation: 5,
           shadowColor: const Color(0x66231B15),
@@ -3210,9 +3248,11 @@ class _TurntableGarmentCard extends StatelessWidget {
                               Image.file(
                                 File(imagePath),
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(
+                                errorBuilder: (_, __, ___) => Icon(
                                   Icons.checkroom_outlined,
-                                  color: _turntableInk,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
                                 ),
                               ),
                         ),
@@ -3222,10 +3262,10 @@ class _TurntableGarmentCard extends StatelessWidget {
                         item.name.toUpperCase(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _turntableInk,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurface,
                           fontSize: 7,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: .35,
                         ),
                       ),
@@ -3239,16 +3279,24 @@ class _TurntableGarmentCard extends StatelessWidget {
                   child: Center(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: pinned ? _turntableAcid : _turntableCoral,
+                        color: pinned
+                            ? _turntableAcid
+                            : Theme.of(
+                                context,
+                              ).colorScheme.surfaceContainerHighest,
                         shape: BoxShape.circle,
-                        border: Border.all(color: _turntableInk),
+                        border: Border.all(
+                          color: Theme.of(context).colorScheme.onSurface,
+                        ),
                       ),
                       child: SizedBox.square(
                         dimension: 15,
                         child: Icon(
                           pinned ? Icons.push_pin : Icons.add,
                           size: 9,
-                          color: _turntableInk,
+                          color: pinned
+                              ? _turntableInk
+                              : Theme.of(context).colorScheme.onSurface,
                         ),
                       ),
                     ),
@@ -3523,8 +3571,10 @@ class _SavedOutfitCard extends ConsumerWidget {
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _turntableError,
-                    side: const BorderSide(color: _turntableError),
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                   onPressed: () => _delete(context, repository),
                   icon: const Icon(Icons.delete_outline),
@@ -4228,14 +4278,8 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = switch (label) {
-      'Items' => _turntableAcid,
-      'Unavailable' => _turntableCoralSoft,
-      _ => null,
-    };
     return Card(
-      color:
-          accentColor ?? Theme.of(context).colorScheme.surfaceContainerHighest,
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
@@ -4244,14 +4288,12 @@ class _MetricCard extends StatelessWidget {
             Text(
               '$value',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: accentColor == null ? null : _turntableInk,
+                color: Theme.of(context).colorScheme.onSurface,
               ),
             ),
             Text(
               label,
-              style: TextStyle(
-                color: accentColor == null ? null : _turntableInk,
-              ),
+              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
             ),
           ],
         ),
@@ -4322,9 +4364,11 @@ class OutfitBoard extends StatelessWidget {
             aspectRatio: 0.8,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: _turntablePaperDark,
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(color: _turntableInk),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outline,
+                ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
@@ -4371,7 +4415,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const _PaperSectionLabel(number: '01', title: 'Appearance'),
+          const _PaperSectionLabel(title: 'Appearance'),
           const SizedBox(height: 8),
           Card(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -4441,7 +4485,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 28),
-          const _PaperSectionLabel(number: '02', title: 'Account'),
+          const _PaperSectionLabel(title: 'Account'),
           const SizedBox(height: 8),
           Card(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -4497,25 +4541,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             label: const Text('Sign out'),
           ),
           const SizedBox(height: 28),
-          const _PaperSectionLabel(number: '03', title: 'Your data'),
+          const _PaperSectionLabel(title: 'Your data'),
           const SizedBox(height: 8),
           Card(
-            color: _turntableAcid,
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             child: FutureBuilder<int>(
               future: _storage,
               builder: (context, snapshot) => ListTileTheme(
-                data: const ListTileThemeData(
-                  iconColor: _turntableInk,
-                  textColor: _turntableInk,
+                data: ListTileThemeData(
+                  iconColor: Theme.of(context).colorScheme.onSurface,
+                  textColor: Theme.of(context).colorScheme.onSurface,
                 ),
                 child: ListTile(
                   leading: const Icon(Icons.storage_outlined),
                   title: const Text('Wardrobe image storage'),
                   trailing: Text(
                     _formatBytes(snapshot.data ?? 0),
-                    style: Theme.of(
-                      context,
-                    ).textTheme.titleMedium?.copyWith(color: _turntableInk),
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurface,
+                    ),
                   ),
                 ),
               ),
@@ -4535,8 +4579,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           const SizedBox(height: 8),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: _turntableError,
-              side: const BorderSide(color: _turntableError, width: 1.3),
+              foregroundColor: Theme.of(context).colorScheme.error,
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.error,
+                width: 1.3,
+              ),
             ),
             onPressed: _deleteAll,
             icon: const Icon(Icons.delete_forever_outlined),
@@ -4550,19 +4597,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _signIn() async {
     setState(() => _signingIn = true);
     try {
-      final session = await ref
-          .read(codexAuthServiceProvider)
-          .startDeviceSignIn();
-      if (!mounted) {
+      String? result;
+      do {
+        final session = await ref
+            .read(codexAuthServiceProvider)
+            .startDeviceSignIn();
+        if (!mounted) {
+          session.cancel();
+          return;
+        }
+        result = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => _DeviceCodeDialog(session: session),
+        );
         session.cancel();
-        return;
-      }
-      final signedIn = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => _DeviceCodeDialog(session: session),
-      );
-      if (signedIn == true) {
+      } while (mounted && result == 'restart');
+      if (result == 'complete') {
         ref.invalidate(codexTokensProvider);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -4572,9 +4623,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Sign-in failed: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authErrorMessage(error)),
+            action: SnackBarAction(label: 'Retry', onPressed: _signIn),
+          ),
+        );
       }
     } finally {
       if (mounted) {
@@ -4650,43 +4704,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 }
 
 class _PaperSectionLabel extends StatelessWidget {
-  const _PaperSectionLabel({required this.number, required this.title});
+  const _PaperSectionLabel({required this.title});
 
-  final String number;
   final String title;
 
   @override
   Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outline;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: outline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 7),
-        child: Row(
-          children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: outline),
-              ),
-              child: Text(
-                number,
-                style: const TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
-          ],
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, bottom: 8),
+      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
     );
   }
 }
@@ -4702,6 +4728,7 @@ class _DeviceCodeDialog extends StatefulWidget {
 
 class _DeviceCodeDialogState extends State<_DeviceCodeDialog> {
   String? _error;
+  String? _browserError;
   bool _openingBrowser = false;
 
   @override
@@ -4711,11 +4738,18 @@ class _DeviceCodeDialogState extends State<_DeviceCodeDialog> {
   }
 
   @override
+  void dispose() {
+    widget.session.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
       child: AlertDialog(
         title: const Text('Sign in with a device code'),
+        scrollable: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -4733,54 +4767,76 @@ class _DeviceCodeDialogState extends State<_DeviceCodeDialog> {
             ),
             const SizedBox(height: 12),
             if (_error == null)
-              const Row(
-                children: [
-                  SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  SizedBox(width: 10),
-                  Expanded(child: Text('Waiting for sign-in approval...')),
-                ],
+              StreamBuilder<String>(
+                stream: widget.session.statusChanges,
+                initialData: widget.session.status,
+                builder: (context, snapshot) => Row(
+                  children: [
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(snapshot.data ?? widget.session.status),
+                    ),
+                  ],
+                ),
               )
             else
               Text(
                 _error!,
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
+            if (_browserError != null) ...[
+              const SizedBox(height: 8),
+              Text(_browserError!),
+            ],
           ],
         ),
         actions: [
           TextButton(
             onPressed: () {
               widget.session.cancel();
-              Navigator.pop(context, false);
+              Navigator.pop(context, 'cancel');
             },
             child: const Text('Cancel'),
           ),
-          FilledButton.icon(
-            onPressed: _openingBrowser ? null : _copyAndOpen,
-            icon: _openingBrowser
-                ? const SizedBox.square(
-                    dimension: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.open_in_browser_outlined),
-            label: const Text('Copy code and open'),
-          ),
+          if (_error != null)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, 'restart'),
+              child: const Text('New code'),
+            )
+          else
+            FilledButton.icon(
+              onPressed: _openingBrowser ? null : _copyAndOpen,
+              icon: _openingBrowser
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.open_in_browser_outlined),
+              label: const Text('Copy code and open'),
+            ),
         ],
       ),
     );
   }
 
   Future<void> _copyAndOpen() async {
-    setState(() => _openingBrowser = true);
+    setState(() {
+      _openingBrowser = true;
+      _browserError = null;
+    });
     try {
       await Clipboard.setData(ClipboardData(text: widget.session.userCode));
       await widget.session.openBrowser();
     } catch (error) {
       if (mounted) {
-        setState(() => _error = 'Could not open the browser: $error');
+        setState(
+          () => _browserError =
+              'Open auth.openai.com/codex/device in your browser and enter this code.',
+        );
       }
     } finally {
       if (mounted) {
@@ -4793,13 +4849,13 @@ class _DeviceCodeDialogState extends State<_DeviceCodeDialog> {
     try {
       await widget.session.complete();
       if (mounted) {
-        Navigator.pop(context, true);
+        Navigator.pop(context, 'complete');
       }
     } on CodexDeviceAuthCancelled {
       // The cancel button closes the dialog.
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error.toString());
+        setState(() => _error = authErrorMessage(error));
       }
     }
   }

@@ -6,7 +6,7 @@ outfits from item IDs already in the local wardrobe.
 
 ## Features
 
-- Camera and gallery import, AI classification, optional background removal,
+- Camera and gallery import, AI classification, optional on-device background removal,
   and manual metadata editing
 - Local search, filters, availability states, and wear history
 - Generated and saved outfits with feedback, renaming, duplication, and a
@@ -37,6 +37,12 @@ flutter run
 Open Settings in the app and sign in before classifying clothing or generating
 outfits. Browsing, editing, planning, packing, insights, and backups work with
 local data without signing in.
+
+Background removal uses Android ML Kit subject segmentation and does not need
+an OpenAI sign-in. It requires Android 7 or later and Google Play services.
+The first use downloads the model, so an internet connection is needed initially.
+Open an item and choose **Redo cutout** to replace older cutouts from the original
+photo. **Show original** lets you compare the result.
 
 ## Checks
 
