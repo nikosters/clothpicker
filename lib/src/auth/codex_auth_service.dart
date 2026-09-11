@@ -153,9 +153,11 @@ class CodexDeviceAuthSession {
     required this.userCode,
     required this.interval,
     required this.expiresAt,
+    required int sessionVersion,
     required String deviceAuthId,
     required CodexAuthService service,
-  }) : _deviceAuthId = deviceAuthId,
+  }) : _sessionVersion = sessionVersion,
+       _deviceAuthId = deviceAuthId,
        _service = service;
 
   final Uri verificationUri;
@@ -182,6 +184,7 @@ class CodexDeviceAuthSession {
     }
   }
 
+  final int _sessionVersion;
   final String _deviceAuthId;
   final CodexAuthService _service;
   final Completer<void> _cancelled = Completer<void>();
@@ -231,23 +234,26 @@ class CodexAuthService {
   final BrowserOpener _browserOpener;
   Future<CodexAuthTokens>? _activeSignIn;
   Future<CodexAuthTokens>? _activeRefresh;
+  Future<void> _storeOperation = Future.value();
   int _sessionVersion = 0;
-  Future<void> _storeWrites = Future<void>.value();
 
-  Future<void> _writeStore(Future<void> Function() operation) {
-    final pending = _storeWrites.then((_) => operation());
-    _storeWrites = pending.then<void>(
+  Future<void> _serializeStore(Future<void> Function() operation) {
+    final next = _storeOperation.then((_) => operation());
+    _storeOperation = next.then<void>(
       (_) {},
       onError: (Object _, StackTrace __) {},
     );
-    return pending;
+    return next;
   }
 
-  Future<void> _saveTokens(CodexAuthTokens tokens, int version) =>
-      _writeStore(() async {
-        if (version != _sessionVersion) throw const CodexDeviceAuthCancelled();
-        await _tokenStore.save(tokens);
-      });
+  Future<void> _saveTokens(CodexAuthTokens tokens, int version) {
+    return _serializeStore(() async {
+      if (version != _sessionVersion) {
+        throw StateError('Sign-in was cancelled.');
+      }
+      await _tokenStore.save(tokens);
+    });
+  }
 
   static PkcePair generatePkce([Random? random]) {
     final generator = random ?? Random.secure();
@@ -277,10 +283,12 @@ class CodexAuthService {
 
   Future<void> signOut() {
     _sessionVersion++;
-    return _writeStore(_tokenStore.clear);
+    _activeRefresh = null;
+    return _serializeStore(_tokenStore.clear);
   }
 
   Future<CodexDeviceAuthSession> startDeviceSignIn() async {
+    final version = _sessionVersion;
     final response = await _dio.post<Map<String, Object?>>(
       _codexDeviceCodeUri,
       data: {'client_id': codexOAuthClientId},
@@ -329,18 +337,20 @@ class CodexAuthService {
       ),
       deviceAuthId: deviceAuthId,
       service: this,
+      sessionVersion: version,
     );
   }
 
   Future<CodexAuthTokens> _completeDeviceSignIn(
     CodexDeviceAuthSession session,
   ) async {
-    final version = _sessionVersion;
     String? code;
     String? verifier;
     var failures = 0;
     while (DateTime.now().isBefore(session.expiresAt)) {
-      if (session.isCancelled) throw const CodexDeviceAuthCancelled();
+      if (session.isCancelled || session._sessionVersion != _sessionVersion) {
+        throw const CodexDeviceAuthCancelled();
+      }
       Duration delay = session.interval;
       try {
         if (code != null && verifier != null) {
@@ -351,8 +361,17 @@ class CodexAuthService {
             redirectUri: codexDeviceRedirectUri,
             cancelToken: session._cancelToken,
           );
-          if (session.isCancelled) throw const CodexDeviceAuthCancelled();
-          await _saveTokens(tokens, version);
+          if (session.isCancelled ||
+              session._sessionVersion != _sessionVersion) {
+            throw const CodexDeviceAuthCancelled();
+          }
+          await _serializeStore(() async {
+            if (session.isCancelled ||
+                session._sessionVersion != _sessionVersion) {
+              throw const CodexDeviceAuthCancelled();
+            }
+            await _tokenStore.save(tokens);
+          });
           return tokens;
         }
         final response = await _dio.post<Map<String, Object?>>(
@@ -367,7 +386,9 @@ class CodexAuthService {
             validateStatus: (status) => status != null,
           ),
         );
-        if (session.isCancelled) throw const CodexDeviceAuthCancelled();
+        if (session.isCancelled || session._sessionVersion != _sessionVersion) {
+          throw const CodexDeviceAuthCancelled();
+        }
         final status = response.statusCode ?? 0;
         if (status >= 200 && status < 300) {
           final data = response.data ?? const {};
@@ -500,7 +521,7 @@ class CodexAuthService {
               : 'Sign-in reached Clothpicker, but token exchange failed',
           stateMismatch
               ? 'Close this browser tab and start sign-in again from Clothpicker.'
-              : error.toString(),
+              : 'Return to Clothpicker and try signing in again.',
         );
         rethrow;
       }
@@ -524,6 +545,8 @@ class CodexAuthService {
     final escapedBody = const HtmlEscape().convert(body);
     request.response
       ..headers.contentType = ContentType.html
+      ..headers.set('Cache-Control', 'no-store')
+      ..headers.set('Referrer-Policy', 'no-referrer')
       ..write('''
 <!doctype html>
 <html>
@@ -601,18 +624,19 @@ class CodexAuthService {
     return fallback;
   }
 
-  Future<CodexAuthTokens> refreshTokens() {
+  Future<CodexAuthTokens> refreshTokens() async {
     final active = _activeRefresh;
-    if (active != null) {
-      return active;
-    }
-    final refresh = _performTokenRefresh();
+    if (active != null) return active;
+    final refresh = _performRefresh(_sessionVersion);
     _activeRefresh = refresh;
-    return refresh.whenComplete(() => _activeRefresh = null);
+    try {
+      return await refresh;
+    } finally {
+      if (identical(_activeRefresh, refresh)) _activeRefresh = null;
+    }
   }
 
-  Future<CodexAuthTokens> _performTokenRefresh() async {
-    final version = _sessionVersion;
+  Future<CodexAuthTokens> _performRefresh(int version) async {
     final current = await _tokenStore.read();
     if (current == null) {
       throw StateError('Cannot refresh without stored Codex tokens.');

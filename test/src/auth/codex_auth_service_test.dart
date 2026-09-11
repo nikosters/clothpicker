@@ -7,6 +7,132 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('concurrent refreshes share one token exchange', () async {
+    final store = _MemoryTokenStore()..tokens = _tokens();
+    final dio = Dio();
+    final started = Completer<void>();
+    final release = Completer<void>();
+    var requests = 0;
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          requests++;
+          started.complete();
+          await release.future;
+          handler.resolve(
+            Response(
+              requestOptions: options,
+              data: {
+                'access_token': 'new-access',
+                'refresh_token': 'new-refresh',
+              },
+            ),
+          );
+        },
+      ),
+    );
+    final service = CodexAuthService(dio: dio, tokenStore: store);
+    final first = service.refreshTokens();
+    final second = service.refreshTokens();
+    await started.future;
+    release.complete();
+    final results = await Future.wait([first, second]);
+    expect(requests, 1);
+    expect(
+      results.map((token) => token.accessToken),
+      everyElement('new-access'),
+    );
+    expect(store.tokens?.refreshToken, 'new-refresh');
+  });
+
+  test(
+    'sign-out prevents an in-flight refresh from restoring tokens',
+    () async {
+      final store = _MemoryTokenStore()..tokens = _tokens();
+      final dio = Dio();
+      final started = Completer<void>();
+      final release = Completer<void>();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) async {
+            started.complete();
+            await release.future;
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                data: {
+                  'access_token': 'new-access',
+                  'refresh_token': 'new-refresh',
+                },
+              ),
+            );
+          },
+        ),
+      );
+      final service = CodexAuthService(dio: dio, tokenStore: store);
+      final refresh = service.refreshTokens();
+      final rejected = expectLater(refresh, throwsStateError);
+      await started.future;
+      await service.signOut();
+      release.complete();
+      await rejected;
+      expect(store.tokens, isNull);
+    },
+  );
+
+  for (final cancelSession in [false, true]) {
+    test(
+      'pending device login cannot save after ${cancelSession ? 'cancellation' : 'sign-out'}',
+      () async {
+        final store = _MemoryTokenStore();
+        final started = Completer<void>();
+        final release = Completer<void>();
+        final dio = Dio()
+          ..interceptors.add(
+            InterceptorsWrapper(
+              onRequest: (options, handler) async {
+                Map<String, Object?> data;
+                if (options.path.endsWith('/deviceauth/usercode')) {
+                  data = {'device_auth_id': 'device', 'user_code': 'code'};
+                } else if (options.path.endsWith('/deviceauth/token')) {
+                  data = {
+                    'authorization_code': 'code',
+                    'code_verifier': 'verifier',
+                  };
+                } else {
+                  started.complete();
+                  await release.future;
+                  data = {'access_token': 'access', 'refresh_token': 'refresh'};
+                }
+                handler.resolve(
+                  Response(
+                    requestOptions: options,
+                    statusCode: 200,
+                    data: data,
+                  ),
+                );
+              },
+            ),
+          );
+        final service = CodexAuthService(dio: dio, tokenStore: store);
+        final session = await service.startDeviceSignIn();
+        final result = expectLater(
+          session.complete(),
+          throwsA(isA<CodexDeviceAuthCancelled>()),
+        );
+        await started.future;
+        if (cancelSession) {
+          session.cancel();
+        } else {
+          await service.signOut();
+        }
+        release.complete();
+        await result;
+        expect(store.tokens, isNull);
+      },
+    );
+  }
+
   test('PKCE generation creates verifier and S256 challenge', () {
     final pkce = CodexAuthService.generatePkce();
 
@@ -459,10 +585,7 @@ void main() {
       );
     final service = CodexAuthService(dio: dio, tokenStore: store);
     final refresh = service.refreshTokens();
-    final assertion = expectLater(
-      refresh,
-      throwsA(isA<CodexDeviceAuthCancelled>()),
-    );
+    final assertion = expectLater(refresh, throwsA(isA<StateError>()));
     await started.future;
     await service.signOut();
     release.complete();
@@ -550,4 +673,11 @@ CodexAuthTokens _storedTokens() => CodexAuthTokens(
   idToken: 'old-id',
   expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
   chatgptAccountId: 'account',
+);
+
+CodexAuthTokens _tokens() => CodexAuthTokens(
+  accessToken: 'access',
+  refreshToken: 'refresh',
+  idToken: 'id',
+  expiresAt: DateTime.now(),
 );

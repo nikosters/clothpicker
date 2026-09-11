@@ -82,7 +82,43 @@ void main() {
     expect(secondInput[2]['type'], 'reasoning');
     expect(secondInput[3]['type'], 'function_call');
     expect(secondInput.last['type'], 'function_call_output');
+    expect(requests.first['input'] as List, hasLength(2));
+    final schema =
+        ((requests.first['text'] as Map)['format'] as Map)['schema'] as Map;
+    expect(schema['type'], 'object');
+    expect(schema['required'], ['suggestions']);
     expect(suggestions.single.itemIds, ['top-1', 'bottom-1']);
+  });
+
+  test('tool-call loop retains history and stops at its limit', () async {
+    var requests = 0;
+    final workflow = OutfitGenerationWorkflow(
+      wardrobe: repository,
+      responseCreator: (body) async {
+        expect(body['input'] as List, hasLength(2 + requests * 2));
+        requests++;
+        return {
+          'output': [
+            {
+              'type': 'function_call',
+              'name': 'get_clothing_details',
+              'call_id': 'call-$requests',
+              'arguments': '{"ids":["top-1"]}',
+            },
+          ],
+        };
+      },
+    );
+    await expectLater(
+      workflow.generate(
+        styleChips: [],
+        occasionChips: [],
+        seasonChips: [],
+        colorMoodChips: [],
+      ),
+      throwsStateError,
+    );
+    expect(requests, 5);
   });
 
   test('invalid outfit item IDs are removed', () async {

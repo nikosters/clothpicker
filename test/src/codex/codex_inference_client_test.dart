@@ -7,6 +7,53 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('handles CRLF split between chunks inside a multiline event', () async {
+    final response = await parseCodexEventStream(
+      Stream.fromIterable([
+        _bytes('data: {"type":"response.completed",\r'),
+        _bytes('\ndata: "response":{"id":"complete"}}\r'),
+        _bytes('\n\r\n'),
+      ]),
+    );
+    expect(response['id'], 'complete');
+  });
+
+  for (final type in ['error', 'response.incomplete', 'response.failed']) {
+    test('rejects $type stream events', () async {
+      await expectLater(
+        parseCodexEventStream(
+          Stream.value(_bytes('data: {"type":"$type","message":"failed"}\n\n')),
+        ),
+        throwsA(isA<CodexBackendException>()),
+      );
+    });
+  }
+
+  test('completed output takes precedence over partial output items', () async {
+    final response = await parseCodexEventStream(
+      Stream.value(
+        _bytes(
+          'data: {"type":"response.output_item.done","item":{"id":"partial"}}\n\n'
+          'data: {"type":"response.completed","response":{"output":[{"id":"final"}]}}\n\n',
+        ),
+      ),
+    );
+    expect((response['output'] as List).single['id'], 'final');
+  });
+
+  test('rejects a truncated stream instead of returning partial text', () async {
+    await expectLater(
+      parseCodexEventStream(
+        Stream.value(
+          _bytes(
+            'data: {"type":"response.output_text.delta","delta":"partial"}\n\n',
+          ),
+        ),
+      ),
+      throwsA(isA<CodexBackendException>()),
+    );
+  });
+
   test('builds Codex backend headers', () {
     final headers = CodexInferenceClient.buildHeaders(
       CodexAuthTokens(
@@ -105,7 +152,8 @@ void main() {
       Stream.value(
         _bytes(
           'event: response.output_item.done\n'
-          'data: {"type":"response.output_item.done","item":{"type":"function_call","name":"get_clothing_details","arguments":"{}"}}\n\n',
+          'data: {"type":"response.output_item.done","item":{"type":"function_call","name":"get_clothing_details","arguments":"{}"}}\n\n'
+          'data: {"type":"response.completed","response":{}}\n\n',
         ),
       ),
     );
@@ -122,6 +170,7 @@ void main() {
           'data: {"type":"response.output_text.delta","delta":"ok"}\r',
         ),
         _bytes('\n\r\n'),
+        _bytes('data: {"type":"response.completed","response":{}}\r\n\r\n'),
       ]),
     );
 

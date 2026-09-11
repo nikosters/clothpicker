@@ -118,7 +118,7 @@ class OutfitGenerationWorkflow {
     ];
 
     List<Map<String, Object?>> input = messages;
-    for (var round = 0; round < 4; round++) {
+    for (var round = 0; round <= 4; round++) {
       final response = await _responseCreator(_requestBody(input));
       final toolCalls = extractToolCalls(response);
       if (toolCalls.isEmpty) {
@@ -133,6 +133,9 @@ class OutfitGenerationWorkflow {
             )
             .where((suggestion) => suggestion.itemIds.isNotEmpty)
             .toList(growable: false);
+      }
+      if (round >= 4 || toolCalls.length > 16) {
+        throw StateError('Outfit generation exceeded the tool-call limit.');
       }
       final toolOutputs = await Future.wait(toolCalls.map(_resolveToolCall));
       input = [...input, ...extractOutputItems(response), ...toolOutputs];
@@ -163,6 +166,7 @@ class OutfitGenerationWorkflow {
     return {
       'model': codexDefaultModel,
       'store': false,
+      'include': ['reasoning.encrypted_content'],
       'input': input,
       'tools': _tools,
       'text': {
