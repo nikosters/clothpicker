@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:clothpicker/src/codex/codex_inference_client.dart';
 import 'package:clothpicker/src/workflows/clothing_classification.dart';
 import 'package:clothpicker/src/workflows/image_data_url.dart';
 import 'package:clothpicker/src/workflows/response_parsing.dart';
@@ -24,7 +27,7 @@ void main() {
       imageUrl: 'data:image/png;base64,abc',
     );
 
-    expect(request['model'], 'gpt-5.6-luna');
+    expect(request['model'], 'gpt-6.3-astra');
     expect(request['store'], isFalse);
     expect(request['tool_choice'], 'none');
     expect(request['reasoning'], {'effort': 'low'});
@@ -35,7 +38,7 @@ void main() {
 
     expect(image['type'], 'input_image');
     expect(image['image_url'], 'data:image/png;base64,abc');
-    expect(image['detail'], 'low');
+    expect(image['detail'], 'high');
     expect(request.containsKey('text'), isTrue);
   });
 
@@ -84,4 +87,68 @@ void main() {
 
     expect(json['name'], 'Black tee');
   });
+  test(
+    'fit request and fallback preserve image order, notes and nullable result',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'clothpicker-test',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final original = await File(
+        '${directory.path}/shirt.jpg',
+      ).writeAsBytes([1]);
+      final fit = await File('${directory.path}/fit.png').writeAsBytes([2]);
+      final client = _FakeClient();
+      final workflow = ClothingClassificationWorkflow(client);
+      final result = await workflow.classifyImage(
+        original,
+        fitPhoto: fit,
+        note: 'shirt',
+      );
+      expect(result.fitObservation, 'Relaxed shoulders');
+      expect(client.requests, hasLength(2));
+      for (final request in client.requests) {
+        final content = (request['input'] as List).single['content'] as List;
+        expect(content.first['text'], contains('shirt'));
+        expect(content.first['text'], contains('shoulder seam position'));
+        expect(content.first['text'], contains('hem break'));
+        expect(content.first['text'], contains('raised arms'));
+        expect(content.first['text'], contains('60 to 100 words'));
+        expect(request['reasoning'], {'effort': 'medium'});
+        expect(content[1]['image_url'], 'data:image/jpeg;base64,AQ==');
+        expect(content[2]['image_url'], 'data:image/png;base64,Ag==');
+        expect(content[2]['detail'], 'high');
+      }
+      final schema = (client.requests.first['text'] as Map)['format']['schema'];
+      expect(schema['required'], contains('fitObservation'));
+      expect(schema['properties']['fitObservation']['type'], [
+        'string',
+        'null',
+      ]);
+      expect(client.requests.last.containsKey('text'), isFalse);
+      final noFit = await workflow.classifyImage(original);
+      expect(noFit.fitObservation, isNull);
+      expect(
+        (client.requests.last['input'] as List).single['content'],
+        hasLength(2),
+      );
+    },
+  );
+}
+
+class _FakeClient implements CodexInferenceClient {
+  final requests = <Map<String, Object?>>[];
+  @override
+  Future<Map<String, Object?>> createResponse(Map<String, Object?> body) async {
+    requests.add(body);
+    if (requests.length == 1) {
+      throw const CodexBackendException(
+        statusCode: 400,
+        message: 'json_schema unsupported',
+      );
+    }
+    return {
+      'output_text': '{"name":"shirt","fitObservation":" Relaxed shoulders "}',
+    };
+  }
 }

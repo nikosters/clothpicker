@@ -28,6 +28,8 @@ class ClothingItems extends Table {
   TextColumn get materials => text()();
   TextColumn get pattern => text().nullable()();
   TextColumn get imagePathOriginal => text()();
+  TextColumn get fitPhotoPath => text().nullable()();
+  TextColumn get fitObservation => text().nullable()();
   TextColumn get imagePathCutout => text().nullable()();
   TextColumn get thumbnailPath => text().nullable()();
   TextColumn get classificationStatus => text()();
@@ -152,7 +154,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration {
@@ -199,6 +201,10 @@ class AppDatabase extends _$AppDatabase {
             "CASE WHEN image_path_cutout IS NULL THEN 'queued' "
             "ELSE 'complete' END",
           );
+        }
+        if (from < 8) {
+          await migrator.addColumn(clothingItems, clothingItems.fitPhotoPath);
+          await migrator.addColumn(clothingItems, clothingItems.fitObservation);
         }
       },
       beforeOpen: (details) async {

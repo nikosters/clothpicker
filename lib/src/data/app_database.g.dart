@@ -213,6 +213,28 @@ class $ClothingItemsTable extends ClothingItems
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       );
+  static const VerificationMeta _fitPhotoPathMeta = const VerificationMeta(
+    'fitPhotoPath',
+  );
+  @override
+  late final GeneratedColumn<String> fitPhotoPath = GeneratedColumn<String>(
+    'fit_photo_path',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _fitObservationMeta = const VerificationMeta(
+    'fitObservation',
+  );
+  @override
+  late final GeneratedColumn<String> fitObservation = GeneratedColumn<String>(
+    'fit_observation',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _imagePathCutoutMeta = const VerificationMeta(
     'imagePathCutout',
   );
@@ -351,6 +373,8 @@ class $ClothingItemsTable extends ClothingItems
     materials,
     pattern,
     imagePathOriginal,
+    fitPhotoPath,
+    fitObservation,
     imagePathCutout,
     thumbnailPath,
     classificationStatus,
@@ -530,6 +554,24 @@ class $ClothingItemsTable extends ClothingItems
     } else if (isInserting) {
       context.missing(_imagePathOriginalMeta);
     }
+    if (data.containsKey('fit_photo_path')) {
+      context.handle(
+        _fitPhotoPathMeta,
+        fitPhotoPath.isAcceptableOrUnknown(
+          data['fit_photo_path']!,
+          _fitPhotoPathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('fit_observation')) {
+      context.handle(
+        _fitObservationMeta,
+        fitObservation.isAcceptableOrUnknown(
+          data['fit_observation']!,
+          _fitObservationMeta,
+        ),
+      );
+    }
     if (data.containsKey('image_path_cutout')) {
       context.handle(
         _imagePathCutoutMeta,
@@ -701,6 +743,14 @@ class $ClothingItemsTable extends ClothingItems
         DriftSqlType.string,
         data['${effectivePrefix}image_path_original'],
       )!,
+      fitPhotoPath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fit_photo_path'],
+      ),
+      fitObservation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}fit_observation'],
+      ),
       imagePathCutout: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}image_path_cutout'],
@@ -770,6 +820,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
   final String materials;
   final String? pattern;
   final String imagePathOriginal;
+  final String? fitPhotoPath;
+  final String? fitObservation;
   final String? imagePathCutout;
   final String? thumbnailPath;
   final String classificationStatus;
@@ -800,6 +852,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
     required this.materials,
     this.pattern,
     required this.imagePathOriginal,
+    this.fitPhotoPath,
+    this.fitObservation,
     this.imagePathCutout,
     this.thumbnailPath,
     required this.classificationStatus,
@@ -847,6 +901,12 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
       map['pattern'] = Variable<String>(pattern);
     }
     map['image_path_original'] = Variable<String>(imagePathOriginal);
+    if (!nullToAbsent || fitPhotoPath != null) {
+      map['fit_photo_path'] = Variable<String>(fitPhotoPath);
+    }
+    if (!nullToAbsent || fitObservation != null) {
+      map['fit_observation'] = Variable<String>(fitObservation);
+    }
     if (!nullToAbsent || imagePathCutout != null) {
       map['image_path_cutout'] = Variable<String>(imagePathCutout);
     }
@@ -909,6 +969,12 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
           ? const Value.absent()
           : Value(pattern),
       imagePathOriginal: Value(imagePathOriginal),
+      fitPhotoPath: fitPhotoPath == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fitPhotoPath),
+      fitObservation: fitObservation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fitObservation),
       imagePathCutout: imagePathCutout == null && nullToAbsent
           ? const Value.absent()
           : Value(imagePathCutout),
@@ -957,6 +1023,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
       materials: serializer.fromJson<String>(json['materials']),
       pattern: serializer.fromJson<String?>(json['pattern']),
       imagePathOriginal: serializer.fromJson<String>(json['imagePathOriginal']),
+      fitPhotoPath: serializer.fromJson<String?>(json['fitPhotoPath']),
+      fitObservation: serializer.fromJson<String?>(json['fitObservation']),
       imagePathCutout: serializer.fromJson<String?>(json['imagePathCutout']),
       thumbnailPath: serializer.fromJson<String?>(json['thumbnailPath']),
       classificationStatus: serializer.fromJson<String>(
@@ -1002,6 +1070,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
       'materials': serializer.toJson<String>(materials),
       'pattern': serializer.toJson<String?>(pattern),
       'imagePathOriginal': serializer.toJson<String>(imagePathOriginal),
+      'fitPhotoPath': serializer.toJson<String?>(fitPhotoPath),
+      'fitObservation': serializer.toJson<String?>(fitObservation),
       'imagePathCutout': serializer.toJson<String?>(imagePathCutout),
       'thumbnailPath': serializer.toJson<String?>(thumbnailPath),
       'classificationStatus': serializer.toJson<String>(classificationStatus),
@@ -1041,6 +1111,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
     String? materials,
     Value<String?> pattern = const Value.absent(),
     String? imagePathOriginal,
+    Value<String?> fitPhotoPath = const Value.absent(),
+    Value<String?> fitObservation = const Value.absent(),
     Value<String?> imagePathCutout = const Value.absent(),
     Value<String?> thumbnailPath = const Value.absent(),
     String? classificationStatus,
@@ -1071,6 +1143,10 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
     materials: materials ?? this.materials,
     pattern: pattern.present ? pattern.value : this.pattern,
     imagePathOriginal: imagePathOriginal ?? this.imagePathOriginal,
+    fitPhotoPath: fitPhotoPath.present ? fitPhotoPath.value : this.fitPhotoPath,
+    fitObservation: fitObservation.present
+        ? fitObservation.value
+        : this.fitObservation,
     imagePathCutout: imagePathCutout.present
         ? imagePathCutout.value
         : this.imagePathCutout,
@@ -1129,6 +1205,12 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
       imagePathOriginal: data.imagePathOriginal.present
           ? data.imagePathOriginal.value
           : this.imagePathOriginal,
+      fitPhotoPath: data.fitPhotoPath.present
+          ? data.fitPhotoPath.value
+          : this.fitPhotoPath,
+      fitObservation: data.fitObservation.present
+          ? data.fitObservation.value
+          : this.fitObservation,
       imagePathCutout: data.imagePathCutout.present
           ? data.imagePathCutout.value
           : this.imagePathCutout,
@@ -1184,6 +1266,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
           ..write('materials: $materials, ')
           ..write('pattern: $pattern, ')
           ..write('imagePathOriginal: $imagePathOriginal, ')
+          ..write('fitPhotoPath: $fitPhotoPath, ')
+          ..write('fitObservation: $fitObservation, ')
           ..write('imagePathCutout: $imagePathCutout, ')
           ..write('thumbnailPath: $thumbnailPath, ')
           ..write('classificationStatus: $classificationStatus, ')
@@ -1219,6 +1303,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
     materials,
     pattern,
     imagePathOriginal,
+    fitPhotoPath,
+    fitObservation,
     imagePathCutout,
     thumbnailPath,
     classificationStatus,
@@ -1253,6 +1339,8 @@ class ClothingItem extends DataClass implements Insertable<ClothingItem> {
           other.materials == this.materials &&
           other.pattern == this.pattern &&
           other.imagePathOriginal == this.imagePathOriginal &&
+          other.fitPhotoPath == this.fitPhotoPath &&
+          other.fitObservation == this.fitObservation &&
           other.imagePathCutout == this.imagePathCutout &&
           other.thumbnailPath == this.thumbnailPath &&
           other.classificationStatus == this.classificationStatus &&
@@ -1285,6 +1373,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
   final Value<String> materials;
   final Value<String?> pattern;
   final Value<String> imagePathOriginal;
+  final Value<String?> fitPhotoPath;
+  final Value<String?> fitObservation;
   final Value<String?> imagePathCutout;
   final Value<String?> thumbnailPath;
   final Value<String> classificationStatus;
@@ -1316,6 +1406,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     this.materials = const Value.absent(),
     this.pattern = const Value.absent(),
     this.imagePathOriginal = const Value.absent(),
+    this.fitPhotoPath = const Value.absent(),
+    this.fitObservation = const Value.absent(),
     this.imagePathCutout = const Value.absent(),
     this.thumbnailPath = const Value.absent(),
     this.classificationStatus = const Value.absent(),
@@ -1348,6 +1440,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     required String materials,
     this.pattern = const Value.absent(),
     required String imagePathOriginal,
+    this.fitPhotoPath = const Value.absent(),
+    this.fitObservation = const Value.absent(),
     this.imagePathCutout = const Value.absent(),
     this.thumbnailPath = const Value.absent(),
     required String classificationStatus,
@@ -1392,6 +1486,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Expression<String>? materials,
     Expression<String>? pattern,
     Expression<String>? imagePathOriginal,
+    Expression<String>? fitPhotoPath,
+    Expression<String>? fitObservation,
     Expression<String>? imagePathCutout,
     Expression<String>? thumbnailPath,
     Expression<String>? classificationStatus,
@@ -1424,6 +1520,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       if (materials != null) 'materials': materials,
       if (pattern != null) 'pattern': pattern,
       if (imagePathOriginal != null) 'image_path_original': imagePathOriginal,
+      if (fitPhotoPath != null) 'fit_photo_path': fitPhotoPath,
+      if (fitObservation != null) 'fit_observation': fitObservation,
       if (imagePathCutout != null) 'image_path_cutout': imagePathCutout,
       if (thumbnailPath != null) 'thumbnail_path': thumbnailPath,
       if (classificationStatus != null)
@@ -1463,6 +1561,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     Value<String>? materials,
     Value<String?>? pattern,
     Value<String>? imagePathOriginal,
+    Value<String?>? fitPhotoPath,
+    Value<String?>? fitObservation,
     Value<String?>? imagePathCutout,
     Value<String?>? thumbnailPath,
     Value<String>? classificationStatus,
@@ -1495,6 +1595,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
       materials: materials ?? this.materials,
       pattern: pattern ?? this.pattern,
       imagePathOriginal: imagePathOriginal ?? this.imagePathOriginal,
+      fitPhotoPath: fitPhotoPath ?? this.fitPhotoPath,
+      fitObservation: fitObservation ?? this.fitObservation,
       imagePathCutout: imagePathCutout ?? this.imagePathCutout,
       thumbnailPath: thumbnailPath ?? this.thumbnailPath,
       classificationStatus: classificationStatus ?? this.classificationStatus,
@@ -1572,6 +1674,12 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
     if (imagePathOriginal.present) {
       map['image_path_original'] = Variable<String>(imagePathOriginal.value);
     }
+    if (fitPhotoPath.present) {
+      map['fit_photo_path'] = Variable<String>(fitPhotoPath.value);
+    }
+    if (fitObservation.present) {
+      map['fit_observation'] = Variable<String>(fitObservation.value);
+    }
     if (imagePathCutout.present) {
       map['image_path_cutout'] = Variable<String>(imagePathCutout.value);
     }
@@ -1638,6 +1746,8 @@ class ClothingItemsCompanion extends UpdateCompanion<ClothingItem> {
           ..write('materials: $materials, ')
           ..write('pattern: $pattern, ')
           ..write('imagePathOriginal: $imagePathOriginal, ')
+          ..write('fitPhotoPath: $fitPhotoPath, ')
+          ..write('fitObservation: $fitObservation, ')
           ..write('imagePathCutout: $imagePathCutout, ')
           ..write('thumbnailPath: $thumbnailPath, ')
           ..write('classificationStatus: $classificationStatus, ')
@@ -4831,6 +4941,8 @@ typedef $$ClothingItemsTableCreateCompanionBuilder =
       required String materials,
       Value<String?> pattern,
       required String imagePathOriginal,
+      Value<String?> fitPhotoPath,
+      Value<String?> fitObservation,
       Value<String?> imagePathCutout,
       Value<String?> thumbnailPath,
       required String classificationStatus,
@@ -4864,6 +4976,8 @@ typedef $$ClothingItemsTableUpdateCompanionBuilder =
       Value<String> materials,
       Value<String?> pattern,
       Value<String> imagePathOriginal,
+      Value<String?> fitPhotoPath,
+      Value<String?> fitObservation,
       Value<String?> imagePathCutout,
       Value<String?> thumbnailPath,
       Value<String> classificationStatus,
@@ -4978,6 +5092,16 @@ class $$ClothingItemsTableFilterComposer
 
   ColumnFilters<String> get imagePathOriginal => $composableBuilder(
     column: $table.imagePathOriginal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fitPhotoPath => $composableBuilder(
+    column: $table.fitPhotoPath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fitObservation => $composableBuilder(
+    column: $table.fitObservation,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5136,6 +5260,16 @@ class $$ClothingItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get fitPhotoPath => $composableBuilder(
+    column: $table.fitPhotoPath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fitObservation => $composableBuilder(
+    column: $table.fitObservation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get imagePathCutout => $composableBuilder(
     column: $table.imagePathCutout,
     builder: (column) => ColumnOrderings(column),
@@ -5269,6 +5403,16 @@ class $$ClothingItemsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get fitPhotoPath => $composableBuilder(
+    column: $table.fitPhotoPath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get fitObservation => $composableBuilder(
+    column: $table.fitObservation,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get imagePathCutout => $composableBuilder(
     column: $table.imagePathCutout,
     builder: (column) => column,
@@ -5370,6 +5514,8 @@ class $$ClothingItemsTableTableManager
                 Value<String> materials = const Value.absent(),
                 Value<String?> pattern = const Value.absent(),
                 Value<String> imagePathOriginal = const Value.absent(),
+                Value<String?> fitPhotoPath = const Value.absent(),
+                Value<String?> fitObservation = const Value.absent(),
                 Value<String?> imagePathCutout = const Value.absent(),
                 Value<String?> thumbnailPath = const Value.absent(),
                 Value<String> classificationStatus = const Value.absent(),
@@ -5401,6 +5547,8 @@ class $$ClothingItemsTableTableManager
                 materials: materials,
                 pattern: pattern,
                 imagePathOriginal: imagePathOriginal,
+                fitPhotoPath: fitPhotoPath,
+                fitObservation: fitObservation,
                 imagePathCutout: imagePathCutout,
                 thumbnailPath: thumbnailPath,
                 classificationStatus: classificationStatus,
@@ -5434,6 +5582,8 @@ class $$ClothingItemsTableTableManager
                 required String materials,
                 Value<String?> pattern = const Value.absent(),
                 required String imagePathOriginal,
+                Value<String?> fitPhotoPath = const Value.absent(),
+                Value<String?> fitObservation = const Value.absent(),
                 Value<String?> imagePathCutout = const Value.absent(),
                 Value<String?> thumbnailPath = const Value.absent(),
                 required String classificationStatus,
@@ -5465,6 +5615,8 @@ class $$ClothingItemsTableTableManager
                 materials: materials,
                 pattern: pattern,
                 imagePathOriginal: imagePathOriginal,
+                fitPhotoPath: fitPhotoPath,
+                fitObservation: fitObservation,
                 imagePathCutout: imagePathCutout,
                 thumbnailPath: thumbnailPath,
                 classificationStatus: classificationStatus,

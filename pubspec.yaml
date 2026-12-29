@@ -43,7 +43,7 @@ dependencies:
   go_router: ^14.6.2
   image_picker: ^1.2.3
   image: ^4.9.2
-  jwt_decoder: ^2.0.1
+  dart_jsonwebtoken: ^3.4.2
   path: ^1.9.1
   path_provider: ^2.1.5
   sqlite3_flutter_libs: ^0.5.26
@@ -51,6 +51,7 @@ dependencies:
   uuid: ^4.5.1
 
 dev_dependencies:
+  pointycastle: ^4.0.0
   flutter_test:
     sdk: flutter
 

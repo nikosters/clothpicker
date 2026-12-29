@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
+import 'dart:isolate';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:drift/drift.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 import 'app_database.dart';
 import 'wardrobe_image_store.dart';
@@ -15,12 +16,14 @@ class BackupSummary {
     required this.clothingCount,
     required this.outfitCount,
     required this.imageCount,
+    this.updatedCutouts = 0,
     this.savedUri,
   });
 
   final int clothingCount;
   final int outfitCount;
   final int imageCount;
+  final int updatedCutouts;
   final Uri? savedUri;
 }
 
@@ -37,7 +40,9 @@ class WardrobeBackupService {
   static const _format = 'clothpicker-backup';
   static const _version = 1;
 
-  Future<BackupSummary?> exportBackup(String passphrase) async {
+  Future<({Uint8List bytes, BackupSummary summary})> createBackup(
+    String passphrase,
+  ) async {
     _validatePassphrase(passphrase);
     final clothing = await _db.select(_db.clothingItems).get();
     final outfits = await _db.select(_db.outfits).get();
@@ -80,6 +85,18 @@ class WardrobeBackupService {
       Uint8List.fromList(utf8.encode(jsonEncode(payload))),
       passphrase,
     );
+    return (
+      bytes: Uint8List.fromList(utf8.encode(jsonEncode(encrypted))),
+      summary: BackupSummary(
+        clothingCount: clothing.length,
+        outfitCount: outfits.length,
+        imageCount: imageFiles.length,
+      ),
+    );
+  }
+
+  Future<BackupSummary?> exportBackup(String passphrase) async {
+    final backup = await createBackup(passphrase);
     final timestamp = DateTime.now().toUtc().toIso8601String().replaceAll(
       RegExp(r'[:.]'),
       '-',
@@ -87,33 +104,68 @@ class WardrobeBackupService {
     final uri = await FilePicker.saveFile(
       dialogTitle: 'Save Clothpicker backup',
       fileName: 'clothpicker-$timestamp.clothpicker',
-      bytes: Uint8List.fromList(utf8.encode(jsonEncode(encrypted))),
+      bytes: backup.bytes,
       mimeType: 'application/octet-stream',
     );
     if (uri == null) {
       return null;
     }
     return BackupSummary(
-      clothingCount: clothing.length,
-      outfitCount: outfits.length,
-      imageCount: imageFiles.length,
+      clothingCount: backup.summary.clothingCount,
+      outfitCount: backup.summary.outfitCount,
+      imageCount: backup.summary.imageCount,
       savedUri: uri,
     );
   }
 
-  Future<BackupSummary?> importBackup(String passphrase) async {
+  Future<BackupSummary?> importBackup(
+    String passphrase, {
+    bool clothingOnly = false,
+  }) async {
     _validatePassphrase(passphrase);
+    // Android has no registered MIME type for .clothpicker. Check the
+    // encrypted envelope after selection instead of filtering it out.
     final picked = await FilePicker.pickFile(
       dialogTitle: 'Choose a Clothpicker backup',
-      type: FileType.custom,
-      allowedExtensions: const ['clothpicker'],
+      type: FileType.any,
     );
-    if (picked == null) {
-      return null;
+    if (picked == null) return null;
+    return importBackupBytes(
+      await picked.readAsBytes(),
+      passphrase,
+      clothingOnly: clothingOnly,
+    );
+  }
+
+  // Keep the database and file store out of the isolate's closure.
+  static Future<Map<String, dynamic>> _readPayload(
+    Uint8List bytes,
+    String passphrase,
+  ) => Isolate.run(() => _decodeBackup(bytes, passphrase));
+
+  static Future<Map<String, dynamic>> _decodeBackup(
+    Uint8List bytes,
+    String passphrase,
+  ) async {
+    final outer = jsonDecode(utf8.decode(bytes));
+    if (outer is! Map<String, dynamic>) {
+      throw const FormatException('Invalid backup.');
     }
-    final outer = _asMap(jsonDecode(utf8.decode(await picked.readAsBytes())));
     final clearBytes = await const BackupCipher().decrypt(outer, passphrase);
-    final payload = _asMap(jsonDecode(utf8.decode(clearBytes)));
+    final payload = jsonDecode(utf8.decode(clearBytes));
+    if (payload is! Map<String, dynamic>) {
+      throw const FormatException('Invalid backup data.');
+    }
+    return payload;
+  }
+
+  Future<BackupSummary> importBackupBytes(
+    Uint8List bytes,
+    String passphrase, {
+    bool clothingOnly = false,
+  }) async {
+    _validatePassphrase(passphrase);
+    final payload = await _readPayload(bytes, passphrase);
     final schemaVersion = payload['schemaVersion'];
     if (schemaVersion is! int || schemaVersion > _db.schemaVersion) {
       throw const FormatException('This backup requires a newer app version.');
@@ -121,8 +173,36 @@ class WardrobeBackupService {
     final tables = _asMap(payload['tables']);
     final images = _asList(payload['images']);
 
-    final rawClothing = _tableRows(tables, 'clothingItems');
-    rawClothing.map(ClothingItem.fromJson).toList();
+    final clothing = _tableRows(
+      tables,
+      'clothingItems',
+    ).map(ClothingItem.fromJson).toList(growable: true);
+    final missingCutouts = <String, String>{};
+    final items = _db.clothingItems;
+    final needsCutout =
+        items.imagePathCutout.isNull() &
+        items.backgroundRemovalStatus.isNotIn(['queued', 'processing']);
+    if (clothingOnly) {
+      final existing = await (_db.selectOnly(
+        items,
+      )..addColumns([items.id, needsCutout])).get();
+      final ids = <String>{};
+      final eligible = <String>{};
+      for (final row in existing) {
+        final id = row.read(items.id)!;
+        ids.add(id);
+        if (row.read(needsCutout) == true) eligible.add(id);
+      }
+      clothing.removeWhere((item) {
+        if (ids.add(item.id)) return false;
+        final path = item.imagePathCutout;
+        if (path != null && eligible.contains(item.id)) {
+          missingCutouts[item.id] = path;
+        }
+        return true;
+      });
+    }
+
     final outfits = _tableRows(tables, 'outfits').map(Outfit.fromJson).toList();
     final outfitItems = _tableRows(
       tables,
@@ -145,67 +225,102 @@ class WardrobeBackupService {
       tables,
       'settings',
     ).map(AppSettingsEntry.fromJson).toList();
-    final decodedImages = images
-        .map((raw) {
-          final image = _asMap(raw);
-          final oldPath = image['path'] as String?;
-          final name = image['name'] as String?;
-          final encoded = image['bytes'] as String?;
-          if (oldPath == null || name == null || encoded == null) {
-            throw const FormatException(
-              'Backup contains an invalid image entry.',
-            );
-          }
-          return (oldPath: oldPath, name: name, bytes: base64Decode(encoded));
-        })
-        .toList(growable: false);
-
-    final pathMap = <String, String>{};
-    for (final image in decodedImages) {
-      pathMap[image.oldPath] = await _imageStore.restoreOwnedFile(
-        image.name,
-        image.bytes,
-      );
-    }
-
-    final clothingJson = rawClothing.map((row) {
-      final copy = Map<String, dynamic>.from(row);
-      for (final key in const [
-        'imagePathOriginal',
-        'imagePathCutout',
-        'thumbnailPath',
-      ]) {
-        final oldPath = copy[key];
-        if (oldPath is String && pathMap.containsKey(oldPath)) {
-          copy[key] = pathMap[oldPath];
-        }
-      }
-      return ClothingItem.fromJson(copy);
-    }).toList();
-    await _db.transaction(() async {
-      await _clearDatabase();
-      await _db.batch((batch) {
-        batch.insertAll(_db.clothingItems, clothingJson);
-        batch.insertAll(_db.outfits, outfits);
-        batch.insertAll(_db.outfitItems, outfitItems);
-        batch.insertAll(_db.wearEvents, wearEvents);
-        batch.insertAll(_db.outfitFeedbackEntries, feedback);
-        batch.insertAll(_db.outfitPlans, plans);
-        batch.insertAll(_db.packingLists, packingLists);
-        batch.insertAll(_db.appSettingsEntries, settings);
-      });
-    });
-    await _imageStore.deleteUnreferenced({
-      for (final item in clothingJson) ...[
+    final requiredPaths = <String>{
+      ...missingCutouts.values,
+      for (final item in clothing) ...[
         item.imagePathOriginal,
         if (item.imagePathCutout != null) item.imagePathCutout!,
+        if (item.fitPhotoPath != null) item.fitPhotoPath!,
         if (item.thumbnailPath != null) item.thumbnailPath!,
       ],
-    });
+    };
+
+    // Stage under new names so an incoming file can never overwrite an
+    // existing photo, even when the database write later fails.
+    final paths = <String, String>{};
+    try {
+      for (final raw in images) {
+        final image = _asMap(raw);
+        final old = image['path'];
+        if (old is! String || !requiredPaths.contains(old)) continue;
+        final name = image['name'];
+        final encoded = image['bytes'];
+        if (name is! String || encoded is! String || paths.containsKey(old)) {
+          throw const FormatException('Invalid or duplicate image entry.');
+        }
+        paths[old] = await _imageStore.restoreOwnedFile(
+          '${const Uuid().v4()}${p.extension(p.basename(name))}',
+          base64Decode(encoded),
+        );
+      }
+      if (paths.length != requiredPaths.length) {
+        throw const FormatException(
+          'The backup is missing a referenced photo.',
+        );
+      }
+      final restored = [
+        for (final item in clothing)
+          item.copyWith(
+            imagePathOriginal: paths[item.imagePathOriginal]!,
+            imagePathCutout: Value(paths[item.imagePathCutout]),
+            fitPhotoPath: Value(paths[item.fitPhotoPath]),
+            thumbnailPath: Value(paths[item.thumbnailPath]),
+            // Importing clothes alone must not start an AI upload.
+            backgroundRemovalStatus:
+                clothingOnly &&
+                    const {
+                      'queued',
+                      'processing',
+                    }.contains(item.backgroundRemovalStatus)
+                ? 'notRequested'
+                : item.backgroundRemovalStatus,
+          ),
+      ];
+      await _db.transaction(() async {
+        if (!clothingOnly) await _clearDatabase();
+        // Update only the missing photo. A concurrent cutout request must
+        // never be overwritten by the staged copy from the backup.
+        for (final entry in missingCutouts.entries) {
+          final changed =
+              await (_db.update(
+                items,
+              )..where((row) => row.id.equals(entry.key) & needsCutout)).write(
+                ClothingItemsCompanion(
+                  imagePathCutout: Value(paths[entry.value]!),
+                  backgroundRemovalStatus: const Value('complete'),
+                  backgroundRemovalError: const Value(null),
+                ),
+              );
+          if (changed != 1) {
+            throw StateError('The wardrobe changed during import. Try again.');
+          }
+        }
+        await _db.batch((batch) {
+          if (restored.isNotEmpty) batch.insertAll(_db.clothingItems, restored);
+          if (clothingOnly) return;
+          batch.insertAll(_db.outfits, outfits);
+          batch.insertAll(_db.outfitItems, outfitItems);
+          batch.insertAll(_db.wearEvents, wearEvents);
+          batch.insertAll(_db.outfitFeedbackEntries, feedback);
+          batch.insertAll(_db.outfitPlans, plans);
+          batch.insertAll(_db.packingLists, packingLists);
+          batch.insertAll(_db.appSettingsEntries, settings);
+        });
+      });
+    } catch (_) {
+      for (final path in paths.values) {
+        await _imageStore.deleteImage(path);
+      }
+      rethrow;
+    }
+    if (!clothingOnly) {
+      await _imageStore.deleteUnreferenced(paths.values.toSet());
+    }
     return BackupSummary(
-      clothingCount: clothingJson.length,
-      outfitCount: outfits.length,
-      imageCount: images.length,
+      clothingCount: clothing.length,
+      outfitCount: clothingOnly ? 0 : outfits.length,
+      imageCount: paths.length,
+      updatedCutouts: missingCutouts.length,
     );
   }
 

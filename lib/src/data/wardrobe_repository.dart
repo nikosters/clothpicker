@@ -38,6 +38,8 @@ class ClothingDraft {
     this.warmthLevel,
     this.formality,
     this.fit,
+    this.fitPhotoPath,
+    this.fitObservation,
     this.materials = const [],
     this.pattern,
     this.imagePathCutout,
@@ -68,6 +70,8 @@ class ClothingDraft {
   final int? warmthLevel;
   final int? formality;
   final String? fit;
+  final String? fitPhotoPath;
+  final String? fitObservation;
   final List<String> materials;
   final String? pattern;
   final String imagePathOriginal;
@@ -113,6 +117,8 @@ class ClothingSummary {
     required this.colors,
     required this.formality,
     this.notes,
+    this.fit,
+    this.fitObservation,
   });
 
   final String id;
@@ -122,6 +128,8 @@ class ClothingSummary {
   final List<String> colors;
   final int? formality;
   final String? notes;
+  final String? fit;
+  final String? fitObservation;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -131,6 +139,8 @@ class ClothingSummary {
     'colors': colors,
     'formality': formality,
     'notes': notes,
+    'fit': fit,
+    'fitObservation': fitObservation,
   };
 }
 
@@ -267,6 +277,12 @@ class WardrobeRepository {
     return _applyClothingQuery(rows, query);
   }
 
+  Stream<ClothingItem?> watchItem(String id) {
+    return (_db.select(
+      _db.clothingItems,
+    )..where((item) => item.id.equals(id))).watchSingleOrNull();
+  }
+
   Future<ClothingItem?> getClothing(String id) {
     return (_db.select(
       _db.clothingItems,
@@ -287,39 +303,58 @@ class WardrobeRepository {
   Future<void> upsertClothing(ClothingDraft draft) {
     return _db
         .into(_db.clothingItems)
-        .insertOnConflictUpdate(
-          ClothingItemsCompanion.insert(
-            id: draft.id,
-            createdAt: draft.createdAt,
-            updatedAt: draft.updatedAt,
-            name: draft.name,
-            category: canonicalClothingCategory(draft.category),
-            imagePathOriginal: draft.imagePathOriginal,
-            primaryColors: _encodeStringList(draft.primaryColors),
-            secondaryColors: _encodeStringList(draft.secondaryColors),
-            styleTags: _encodeStringList(draft.styleTags),
-            seasonTags: _encodeStringList(draft.seasonTags),
-            occasionTags: _encodeStringList(draft.occasionTags),
-            materials: _encodeStringList(draft.materials),
-            classificationStatus: draft.classificationStatus,
-            subCategory: Value(draft.subCategory),
-            description: Value(draft.description),
-            userNotes: Value(draft.userNotes),
-            warmthLevel: Value(draft.warmthLevel),
-            formality: Value(draft.formality),
-            fit: Value(draft.fit),
-            pattern: Value(draft.pattern),
-            imagePathCutout: Value(draft.imagePathCutout),
-            thumbnailPath: Value(draft.thumbnailPath),
-            classificationError: Value(draft.classificationError),
-            backgroundRemovalStatus: Value(draft.backgroundRemovalStatus),
-            backgroundRemovalError: Value(draft.backgroundRemovalError),
-            backgroundRemovalAttempts: Value(draft.backgroundRemovalAttempts),
-            availability: Value(draft.availability),
-            archivedAt: Value(draft.archivedAt),
-          ),
-        );
+        .insertOnConflictUpdate(_clothingValues(draft));
   }
+
+  // A cutout can finish while the edit form or AI request is open.
+  Future<void> updateClothingDetails(ClothingDraft draft) async {
+    final values = _clothingValues(draft).copyWith(
+      imagePathCutout: const Value.absent(),
+      backgroundRemovalStatus: const Value.absent(),
+      backgroundRemovalError: const Value.absent(),
+      backgroundRemovalAttempts: const Value.absent(),
+      availability: const Value.absent(),
+      archivedAt: const Value.absent(),
+    );
+    final changed = await (_db.update(
+      _db.clothingItems,
+    )..where((row) => row.id.equals(draft.id))).write(values);
+    if (changed == 0) throw StateError('This item was deleted.');
+  }
+
+  ClothingItemsCompanion _clothingValues(ClothingDraft draft) =>
+      ClothingItemsCompanion.insert(
+        id: draft.id,
+        createdAt: draft.createdAt,
+        updatedAt: draft.updatedAt,
+        name: draft.name,
+        category: canonicalClothingCategory(draft.category),
+        imagePathOriginal: draft.imagePathOriginal,
+        primaryColors: _encodeStringList(draft.primaryColors),
+        secondaryColors: _encodeStringList(draft.secondaryColors),
+        styleTags: _encodeStringList(draft.styleTags),
+        seasonTags: _encodeStringList(draft.seasonTags),
+        occasionTags: _encodeStringList(draft.occasionTags),
+        materials: _encodeStringList(draft.materials),
+        classificationStatus: draft.classificationStatus,
+        subCategory: Value(draft.subCategory),
+        description: Value(draft.description),
+        userNotes: Value(draft.userNotes),
+        warmthLevel: Value(draft.warmthLevel),
+        formality: Value(draft.formality),
+        fit: Value(draft.fit),
+        fitPhotoPath: Value(draft.fitPhotoPath),
+        fitObservation: Value(draft.fitObservation),
+        pattern: Value(draft.pattern),
+        imagePathCutout: Value(draft.imagePathCutout),
+        thumbnailPath: Value(draft.thumbnailPath),
+        classificationError: Value(draft.classificationError),
+        backgroundRemovalStatus: Value(draft.backgroundRemovalStatus),
+        backgroundRemovalError: Value(draft.backgroundRemovalError),
+        backgroundRemovalAttempts: Value(draft.backgroundRemovalAttempts),
+        availability: Value(draft.availability),
+        archivedAt: Value(draft.archivedAt),
+      );
 
   Future<void> deleteClothing(String id) {
     return (_db.delete(
@@ -461,6 +496,8 @@ class WardrobeRepository {
             colors: colors,
             formality: item.formality,
             notes: item.userNotes,
+            fit: item.fit,
+            fitObservation: item.fitObservation,
           );
         })
         .toList(growable: false);
@@ -825,6 +862,8 @@ class WardrobeRepository {
           item.subCategory ?? '',
           item.description ?? '',
           item.userNotes ?? '',
+          item.fit ?? '',
+          item.fitObservation ?? '',
           item.primaryColors,
           item.styleTags,
           item.materials,

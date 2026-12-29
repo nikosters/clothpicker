@@ -22,6 +22,9 @@ void main() {
         name: 'White Oxford shirt',
         category: 'top',
         imagePathOriginal: '/tmp/top.jpg',
+        fit: 'Loose cuffs',
+        fitObservation: 'Roomy shoulders',
+        fitPhotoPath: '/private/wearing.jpg',
       ),
     );
     await repository.upsertClothing(
@@ -78,6 +81,19 @@ void main() {
     );
 
     expect(requests, hasLength(2));
+    expect(requests.first['model'], 'gpt-6.3-astra');
+    for (final request in requests) {
+      expect((request['input'] as List).first['role'], 'developer');
+      final namespace = (request['tools'] as List).single;
+      expect(namespace['type'], 'namespace');
+      expect(namespace['name'], 'wardrobe');
+      expect(namespace['tools'], hasLength(2));
+      final payload = jsonEncode(request);
+      expect(payload, contains('Loose cuffs'));
+      expect(payload, contains('Roomy shoulders'));
+      expect(payload, isNot(contains('/private/wearing.jpg')));
+      expect(payload, isNot(contains('input_image')));
+    }
     final secondInput = requests[1]['input']! as List;
     expect(secondInput[2]['type'], 'reasoning');
     expect(secondInput[3]['type'], 'function_call');

@@ -1,683 +1,430 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:clothpicker/src/auth/codex_auth_service.dart';
+import 'package:clothpicker/src/codex/codex_inference_client.dart';
+import 'package:crypto/crypto.dart';
+import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pointycastle/export.dart' as pc;
 
+const issuer = 'https://auth.openai.com';
+const clientId = 'oaiapp_clothpicker';
+const scope =
+    'openid email profile offline_access resource.invoke chatgpt.tokens.use.direct';
 void main() {
-  test('concurrent refreshes share one token exchange', () async {
-    final store = _MemoryTokenStore()..tokens = _tokens();
-    final dio = Dio();
-    final started = Completer<void>();
-    final release = Completer<void>();
-    var requests = 0;
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) async {
-          requests++;
-          started.complete();
-          await release.future;
-          handler.resolve(
-            Response(
-              requestOptions: options,
-              data: {
-                'access_token': 'new-access',
-                'refresh_token': 'new-refresh',
-              },
-            ),
-          );
-        },
-      ),
-    );
-    final service = CodexAuthService(dio: dio, tokenStore: store);
-    final first = service.refreshTokens();
-    final second = service.refreshTokens();
-    await started.future;
-    release.complete();
-    final results = await Future.wait([first, second]);
-    expect(requests, 1);
-    expect(
-      results.map((token) => token.accessToken),
-      everyElement('new-access'),
-    );
-    expect(store.tokens?.refreshToken, 'new-refresh');
+  late RSAPrivateKey signer;
+  late Map<String, dynamic> key;
+  setUpAll(() {
+    final generator = pc.RSAKeyGenerator()
+      ..init(
+        pc.ParametersWithRandom(
+          pc.RSAKeyGeneratorParameters(BigInt.from(65537), 2048, 64),
+          pc.FortunaRandom()..seed(
+            pc.KeyParameter(Uint8List.fromList(List.generate(32, (n) => n))),
+          ),
+        ),
+      );
+    final pair = generator.generateKeyPair();
+    signer = RSAPrivateKey.raw(pair.privateKey);
+    key = RSAPublicKey.raw(pair.publicKey).toJWK(keyID: 'fixture');
   });
-
-  test(
-    'sign-out prevents an in-flight refresh from restoring tokens',
-    () async {
-      final store = _MemoryTokenStore()..tokens = _tokens();
-      final dio = Dio();
-      final started = Completer<void>();
-      final release = Completer<void>();
-      dio.interceptors.add(
+  late CodexAuthService auth;
+  late List<Uri> urls;
+  late List<RequestOptions> requests;
+  late Map<String, String> callback;
+  late Map<String, dynamic> claims;
+  late String granted;
+  late String? error;
+  late Completer<void>? hold;
+  late Completer<void> started;
+  late bool tamper;
+  late Dio dio;
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({'codex.access_token': 'legacy'});
+    urls = [];
+    requests = [];
+    callback = {};
+    claims = {};
+    granted = scope;
+    error = null;
+    hold = null;
+    tamper = false;
+    started = Completer<void>();
+    dio = Dio()
+      ..interceptors.add(
         InterceptorsWrapper(
           onRequest: (options, handler) async {
-            started.complete();
-            await release.future;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                data: {
-                  'access_token': 'new-access',
-                  'refresh_token': 'new-refresh',
-                },
-              ),
+            requests.add(options);
+            void reply(Object data) => handler.resolve(
+              Response(requestOptions: options, data: data, statusCode: 200),
             );
-          },
-        ),
-      );
-      final service = CodexAuthService(dio: dio, tokenStore: store);
-      final refresh = service.refreshTokens();
-      final rejected = expectLater(refresh, throwsStateError);
-      await started.future;
-      await service.signOut();
-      release.complete();
-      await rejected;
-      expect(store.tokens, isNull);
-    },
-  );
-
-  for (final cancelSession in [false, true]) {
-    test(
-      'pending device login cannot save after ${cancelSession ? 'cancellation' : 'sign-out'}',
-      () async {
-        final store = _MemoryTokenStore();
-        final started = Completer<void>();
-        final release = Completer<void>();
-        final dio = Dio()
-          ..interceptors.add(
-            InterceptorsWrapper(
-              onRequest: (options, handler) async {
-                Map<String, Object?> data;
-                if (options.path.endsWith('/deviceauth/usercode')) {
-                  data = {'device_auth_id': 'device', 'user_code': 'code'};
-                } else if (options.path.endsWith('/deviceauth/token')) {
-                  data = {
-                    'authorization_code': 'code',
-                    'code_verifier': 'verifier',
-                  };
-                } else {
-                  started.complete();
-                  await release.future;
-                  data = {'access_token': 'access', 'refresh_token': 'refresh'};
-                }
-                handler.resolve(
-                  Response(
-                    requestOptions: options,
-                    statusCode: 200,
-                    data: data,
-                  ),
-                );
-              },
-            ),
-          );
-        final service = CodexAuthService(dio: dio, tokenStore: store);
-        final session = await service.startDeviceSignIn();
-        final result = expectLater(
-          session.complete(),
-          throwsA(isA<CodexDeviceAuthCancelled>()),
-        );
-        await started.future;
-        if (cancelSession) {
-          session.cancel();
-        } else {
-          await service.signOut();
-        }
-        release.complete();
-        await result;
-        expect(store.tokens, isNull);
-      },
-    );
-  }
-
-  test('PKCE generation creates verifier and S256 challenge', () {
-    final pkce = CodexAuthService.generatePkce();
-
-    expect(pkce.verifier, isNotEmpty);
-    expect(pkce.challenge, isNotEmpty);
-    expect(pkce.challenge, isNot(contains('=')));
-    expect(pkce.challenge, isNot(pkce.verifier));
-  });
-
-  test('OAuth callback validates matching state', () {
-    final code = CodexAuthService.validateCallback(
-      Uri.parse('http://localhost:1455/auth/callback?code=abc&state=ok'),
-      'ok',
-    );
-
-    expect(code, 'abc');
-  });
-
-  test('OAuth callback rejects mismatched state', () {
-    expect(
-      () => CodexAuthService.validateCallback(
-        Uri.parse('http://localhost:1455/auth/callback?code=abc&state=bad'),
-        'ok',
-      ),
-      throwsA(isA<OAuthStateMismatch>()),
-    );
-  });
-
-  test('token refresh parsing keeps fallback refresh token', () {
-    final tokens = CodexAuthService.parseTokenResponse(
-      {
-        'access_token': _jwt({
-          'https://api.openai.com/auth': {'chatgpt_account_id': 'acct_1'},
-        }),
-        'expires_in': 60,
-      },
-      fallbackRefreshToken: 'refresh',
-      fallbackIdToken: 'id',
-    );
-
-    expect(tokens.refreshToken, 'refresh');
-    expect(tokens.idToken, 'id');
-    expect(tokens.chatgptAccountId, 'acct_1');
-    expect(tokens.expiresAt.isAfter(DateTime.now()), isTrue);
-  });
-
-  test('token parsing allows missing ChatGPT account id', () {
-    final tokens = CodexAuthService.parseTokenResponse(
-      {
-        'access_token': _jwt({
-          'https://api.openai.com/auth': {'user_id': 'user_1'},
-        }),
-        'expires_in': 60,
-      },
-      fallbackRefreshToken: 'refresh',
-      fallbackIdToken: 'id',
-    );
-
-    expect(tokens.chatgptAccountId, isNull);
-    expect(tokens.accessToken, isNotEmpty);
-  });
-
-  test('sign-in callback accepts IPv4 and reuses the active attempt', () async {
-    var opened = 0;
-    final service = CodexAuthService(
-      dio: Dio(),
-      tokenStore: _MemoryTokenStore(),
-      browserOpener: (uri) async {
-        opened++;
-        final callback = Uri.parse(codexRedirectUri).replace(
-          host: '127.0.0.1',
-          queryParameters: {
-            'code': 'unused',
-            'state': '${uri.queryParameters['state']}-wrong',
-          },
-        );
-        Future<void>.delayed(const Duration(milliseconds: 10), () async {
-          final client = HttpClient();
-          try {
-            final request = await client.getUrl(callback);
-            final response = await request.close();
-            await response.drain<void>();
-          } finally {
-            client.close(force: true);
-          }
-        });
-      },
-    );
-
-    final first = service.signIn();
-    final second = service.signIn();
-
-    await expectLater(first, throwsA(isA<OAuthStateMismatch>()));
-    await expectLater(second, throwsA(isA<OAuthStateMismatch>()));
-    expect(opened, 1);
-  });
-
-  test('callback page responds before token exchange finishes', () async {
-    final callbackPage = Completer<String>();
-    final dio = Dio()
-      ..interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) => handler.reject(
-            DioException(
-              requestOptions: options,
-              message: 'simulated token exchange failure',
-            ),
-          ),
-        ),
-      );
-    final service = CodexAuthService(
-      dio: dio,
-      tokenStore: _MemoryTokenStore(),
-      browserOpener: (uri) async {
-        final callback = Uri.parse(codexRedirectUri).replace(
-          host: '127.0.0.1',
-          queryParameters: {
-            'code': 'code',
-            'state': uri.queryParameters['state'],
-          },
-        );
-        Future<void>.delayed(const Duration(milliseconds: 10), () async {
-          final client = HttpClient();
-          try {
-            final request = await client.getUrl(callback);
-            final response = await request.close();
-            callbackPage.complete(await utf8.decoder.bind(response).join());
-          } catch (error, stackTrace) {
-            callbackPage.completeError(error, stackTrace);
-          } finally {
-            client.close(force: true);
-          }
-        });
-      },
-    );
-
-    await expectLater(service.signIn(), throwsA(isA<DioException>()));
-    expect(await callbackPage.future, contains('Sign-in received'));
-  });
-
-  test(
-    'device-code sign-in polls and exchanges with the device redirect',
-    () async {
-      final requests = <RequestOptions>[];
-      final store = _MemoryTokenStore();
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              requests.add(options);
-              if (options.path.endsWith('/deviceauth/usercode')) {
-                handler.resolve(
-                  Response(
-                    requestOptions: options,
-                    statusCode: 200,
-                    data: {
-                      'device_auth_id': 'device-auth-id',
-                      'user_code': 'CODE-1234',
-                      'interval': '5',
-                    },
-                  ),
-                );
-                return;
-              }
-              if (options.path.endsWith('/deviceauth/token')) {
-                handler.resolve(
-                  Response(
-                    requestOptions: options,
-                    statusCode: 200,
-                    data: {
-                      'authorization_code': 'authorization-code',
-                      'code_challenge': 'challenge',
-                      'code_verifier': 'verifier',
-                    },
-                  ),
-                );
-                return;
-              }
-              handler.resolve(
-                Response(
-                  requestOptions: options,
-                  statusCode: 200,
-                  data: {
-                    'access_token': _jwt({
-                      'https://api.openai.com/auth': {
-                        'chatgpt_account_id': 'account-id',
-                      },
-                    }),
-                    'refresh_token': 'refresh-token',
-                    'id_token': 'id-token',
-                    'expires_in': 3600,
-                  },
-                ),
-              );
-            },
-          ),
-        );
-      final service = CodexAuthService(dio: dio, tokenStore: store);
-
-      final session = await service.startDeviceSignIn();
-      final tokens = await session.complete();
-
-      expect(session.userCode, 'CODE-1234');
-      expect(session.verificationUri.toString(), codexDeviceVerificationUri);
-      expect(tokens.chatgptAccountId, 'account-id');
-      expect(store.tokens, same(tokens));
-      final exchange = requests.singleWhere(
-        (request) => request.path.endsWith('/oauth/token'),
-      );
-      expect(
-        (exchange.data as Map<String, Object?>)['redirect_uri'],
-        codexDeviceRedirectUri,
-      );
-    },
-  );
-
-  test('device polling recovers from DNS failure without a new code', () async {
-    var polls = 0;
-    final statuses = <String>[];
-    final store = _MemoryTokenStore();
-    final dio = Dio()
-      ..interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            if (options.path.endsWith('/deviceauth/token') && polls++ == 0) {
-              handler.reject(
-                DioException(
-                  requestOptions: options,
-                  type: DioExceptionType.connectionError,
-                  error: const SocketException(
-                    'Failed host lookup: auth.openai.com',
-                  ),
-                ),
-              );
-              return;
-            }
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: _authResponse(options),
-              ),
-            );
-          },
-        ),
-      );
-    final session = await CodexAuthService(
-      dio: dio,
-      tokenStore: store,
-    ).startDeviceSignIn();
-    final subscription = session.statusChanges.listen(statuses.add);
-    await session.complete();
-    expect(polls, 2);
-    expect(store.tokens?.accessToken, 'access');
-    expect(statuses.any((status) => status.contains('Retrying')), isTrue);
-    expect(statuses.join(), isNot(contains('DioException')));
-    session.cancel();
-    await subscription.cancel();
-  });
-
-  test(
-    'rate limits and exchange connection failures retain the approved code',
-    () async {
-      var polls = 0;
-      var exchanges = 0;
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              if (options.path.endsWith('/deviceauth/token') && polls++ == 0) {
-                handler.resolve(
-                  Response(
-                    requestOptions: options,
-                    statusCode: 429,
-                    headers: Headers.fromMap({
-                      'retry-after': ['1'],
-                    }),
-                    data: <String, Object?>{},
-                  ),
-                );
-                return;
-              }
-              if (options.path.endsWith('/oauth/token')) {
-                expect((options.data as Map)['code'], 'code');
-                if (exchanges++ == 0) {
-                  handler.reject(
-                    DioException(
-                      requestOptions: options,
-                      type: DioExceptionType.connectionError,
-                    ),
-                  );
-                  return;
-                }
-              }
-              handler.resolve(
-                Response(
-                  requestOptions: options,
-                  statusCode: 200,
-                  data: _authResponse(options),
-                ),
-              );
-            },
-          ),
-        );
-      final store = _MemoryTokenStore();
-      final session = await CodexAuthService(
-        dio: dio,
-        tokenStore: store,
-      ).startDeviceSignIn();
-      await session.complete();
-      expect(polls, 2);
-      expect(exchanges, 2);
-      expect(store.tokens, isNotNull);
-      session.cancel();
-    },
-  );
-
-  test(
-    'cancelling polling stops retries and does not save credentials',
-    () async {
-      final store = _MemoryTokenStore();
-      final polled = Completer<void>();
-      var polls = 0;
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              final polling = options.path.endsWith('/deviceauth/token');
-              if (polling) {
-                polls++;
-                polled.complete();
-              }
-              handler.resolve(
-                Response(
-                  requestOptions: options,
-                  statusCode: polling ? 403 : 200,
-                  data: polling ? <String, Object?>{} : _authResponse(options),
-                ),
-              );
-            },
-          ),
-        );
-      final session = await CodexAuthService(
-        dio: dio,
-        tokenStore: store,
-      ).startDeviceSignIn();
-      final completion = session.complete();
-      final assertion = expectLater(
-        completion,
-        throwsA(isA<CodexDeviceAuthCancelled>()),
-      );
-      await polled.future;
-      session.cancel();
-      await assertion;
-      expect(polls, 1);
-      expect(store.tokens, isNull);
-    },
-  );
-
-  test('offline polling expires the code instead of extending it', () async {
-    final dio = Dio()
-      ..interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) {
-            if (options.path.endsWith('/deviceauth/usercode')) {
-              handler.resolve(
-                Response(
-                  requestOptions: options,
-                  statusCode: 200,
-                  data: {..._authResponse(options), 'expires_in': 1},
+            if (options.path.endsWith('jwks.json')) {
+              reply({
+                'keys': [key],
+              });
+            } else if (options.path.endsWith('revoke')) {
+              reply('');
+            } else if (options.path.endsWith('/models')) {
+              reply({
+                'models': [
+                  {'visibility': 'hide', 'slug': 'hidden'},
+                  {'visibility': 'list', 'slug': 'available'},
+                ],
+              });
+            } else if (options.path.endsWith('/responses')) {
+              reply(
+                ResponseBody.fromString(
+                  'data: {"type":"response.completed","response":{"id":"resp"}}\n\n',
+                  200,
                 ),
               );
             } else {
-              handler.reject(
-                DioException(
-                  requestOptions: options,
-                  type: DioExceptionType.connectionError,
-                ),
-              );
+              final refresh = options.data['grant_type'] == 'refresh_token';
+              if (!started.isCompleted) started.complete();
+              await hold?.future;
+              if (error != null) {
+                final code = error;
+                error = null;
+                handler.reject(
+                  DioException.badResponse(
+                    statusCode: 400,
+                    requestOptions: options,
+                    response: Response(
+                      requestOptions: options,
+                      statusCode: 400,
+                      data: {'error': code},
+                    ),
+                  ),
+                );
+                return;
+              }
+              final response = <String, dynamic>{
+                'access_token': refresh ? 'renewed' : 'access',
+                'token_type': 'Bearer',
+                'refresh_token': refresh ? 'rotated' : 'refresh',
+                'expires_in': 3600,
+                if (!refresh) 'scope': granted,
+              };
+              if (!refresh) {
+                final query = urls.last.queryParameters;
+                final jwt = JWT(
+                  {
+                    'iss': issuer,
+                    'aud': clientId,
+                    'nonce': query['nonce'],
+                    'sub': 'person',
+                    'email': 'test@example.com',
+                    'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 600,
+                    ...claims,
+                  },
+                  header: {'kid': 'fixture'},
+                );
+                final signed = jwt.sign(signer, algorithm: JWTAlgorithm.RS256);
+                response['id_token'] = tamper
+                    ? signed.replaceFirst(RegExp(r'\.[^.]+$'), '.AA')
+                    : signed;
+              }
+              reply(response);
             }
           },
         ),
       );
-    final session = await CodexAuthService(
+    auth = CodexAuthService(
       dio: dio,
-      tokenStore: _MemoryTokenStore(),
-    ).startDeviceSignIn();
-    await expectLater(
-      session.complete(),
-      throwsA(
-        isA<CodexDeviceAuthException>().having(
-          (error) => error.message,
-          'message',
-          contains('expired'),
-        ),
-      ),
-    );
-    session.cancel();
-  });
-
-  test(
-    'concurrent refresh shares one request and retains tokens on network failure',
-    () async {
-      var requests = 0;
-      final store = _MemoryTokenStore()..tokens = _storedTokens();
-      final original = store.tokens;
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) {
-              requests++;
-              handler.reject(
-                DioException(
-                  requestOptions: options,
-                  type: DioExceptionType.connectionError,
-                ),
-              );
-            },
-          ),
-        );
-      final service = CodexAuthService(dio: dio, tokenStore: store);
-      await Future.wait([
-        expectLater(service.refreshTokens(), throwsA(isA<DioException>())),
-        expectLater(service.refreshTokens(), throwsA(isA<DioException>())),
-      ]);
-      expect(requests, 1);
-      expect(store.tokens, same(original));
-    },
-  );
-
-  test('sign-out cannot be undone by an in-flight refresh', () async {
-    final started = Completer<void>();
-    final release = Completer<void>();
-    final store = _MemoryTokenStore()..tokens = _storedTokens();
-    final dio = Dio()
-      ..interceptors.add(
-        InterceptorsWrapper(
-          onRequest: (options, handler) async {
-            started.complete();
-            await release.future;
-            handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 200,
-                data: _authResponse(options),
-              ),
-            );
+      browserOpener: (url) async {
+        urls.add(url);
+        final query = url.queryParameters;
+        final target = Uri.parse(query['redirect_uri']!).replace(
+          queryParameters: {
+            'code': 'one-time',
+            'state': query['state']!,
+            if (query['client_id'] == 'dynamic_agent_client')
+              'client_id': clientId,
+            ...callback,
           },
-        ),
-      );
-    final service = CodexAuthService(dio: dio, tokenStore: store);
-    final refresh = service.refreshTokens();
-    final assertion = expectLater(refresh, throwsA(isA<StateError>()));
-    await started.future;
-    await service.signOut();
-    release.complete();
-    await assertion;
-    expect(store.tokens, isNull);
+        );
+        final client = HttpClient()..findProxy = (_) => 'DIRECT';
+        try {
+          final request = await client.getUrl(target);
+          final page = await (await request.close())
+              .transform(utf8.decoder)
+              .join();
+          expect(page, isNot(contains('one-time')));
+        } finally {
+          client.close(force: true);
+        }
+      },
+    );
   });
 
   test(
-    'device-code sign-in explains when the account setting is off',
+    'local callback, issued client, PKCE, plan scopes, session and public inference',
     () async {
-      final dio = Dio()
-        ..interceptors.add(
-          InterceptorsWrapper(
-            onRequest: (options, handler) => handler.resolve(
-              Response(
-                requestOptions: options,
-                statusCode: 404,
-                data: const <String, Object?>{},
-              ),
-            ),
-          ),
-        );
-      final service = CodexAuthService(
-        dio: dio,
-        tokenStore: _MemoryTokenStore(),
+      expect(await auth.readTokens(), isNull);
+      final first = auth.signIn();
+      expect(identical(first, auth.signIn()), isTrue);
+      final session = await first;
+      expect(session.canUsePlan, isTrue);
+      expect(session.subject, 'person');
+      expect(session.clientId, clientId);
+      expect(
+        (await CodexAuthService().readTokens())!.email,
+        'test@example.com',
       );
+      expect(
+        await const FlutterSecureStorage().read(key: 'codex.access_token'),
+        isNull,
+      );
+      final url = urls.single;
+      expect(url.origin + url.path, '$issuer/api/accounts/authorize');
+      final query = url.queryParameters;
+      expect(query['client_id'], 'dynamic_agent_client');
+      expect(query['agent_name_hint'], 'Clothpicker');
+      expect(query['ext_agent_host_id'], startsWith('urn:uuid:'));
+      expect(
+        query['redirect_uri'],
+        matches(r'^http://127\.0\.0\.1:\d+/auth/callback$'),
+      );
+      expect(query['scope']!.split(' '), unorderedEquals(scope.split(' ')));
+      expect(query['resource'], openAiResource);
+      expect(query['nonce'], isNotEmpty);
+      expect(query['nonce'], isNot(query['state']));
+      expect(query['code_challenge_method'], 'S256');
+      final exchange = requests.first;
+      expect(exchange.path, '$issuer/api/accounts/oauth/token');
+      expect(exchange.contentType, Headers.formUrlEncodedContentType);
+      expect(exchange.data['redirect_uri'], query['redirect_uri']);
+      expect(exchange.data['client_id'], clientId);
+      expect(exchange.data['resource'], openAiResource);
+      expect(
+        query['code_challenge'],
+        base64UrlEncode(
+          sha256.convert(utf8.encode(exchange.data['code_verifier'])).bytes,
+        ).replaceAll('=', ''),
+      );
+      expect(requests.last.path, '$issuer/.well-known/jwks.json');
+      final api = CodexInferenceClient(authService: auth, dio: dio);
+      final result = await api.createResponse({
+        'input': [],
+        'stream': false,
+        'store': true,
+        'model': 'unavailable',
+      });
+      expect(result['id'], 'resp');
+      expect(requests[2].uri.toString(), 'https://api.openai.com/v1/models');
+      final post = requests.last;
+      expect(post.uri.toString(), 'https://api.openai.com/v1/responses');
+      expect(post.headers['Authorization'], 'Bearer access');
+      expect(post.headers.containsKey('originator'), isFalse);
+      expect(post.headers.containsKey('ChatGPT-Account-ID'), isFalse);
+      expect(post.data['stream'], isTrue);
+      expect(post.data['store'], isFalse);
+      expect(post.data['model'], 'available');
+    },
+  );
 
+  test(
+    'cancelling while the browser is open closes the callback listener',
+    () async {
+      final open = Completer<Uri>();
+      final service = CodexAuthService(
+        browserOpener: (url) async {
+          open.complete(url);
+        },
+      );
+      final rejected = expectLater(
+        service.signIn(),
+        throwsA(isA<ChatGptAuthException>()),
+      );
+      final redirect = Uri.parse(
+        (await open.future).queryParameters['redirect_uri']!,
+      );
+      service.cancelSignIn();
+      await rejected.timeout(const Duration(seconds: 3));
+      final socket = await HttpServer.bind(
+        InternetAddress.loopbackIPv4,
+        redirect.port,
+      );
+      await socket.close(force: true);
+      expect(await service.readTokens(), isNull);
+    },
+  );
+
+  for (final bad in [
+    {'state': 'wrong'},
+    {'error': 'access_denied'},
+    {'client_id': ''},
+    {'client_id': 'dynamic_agent_client'},
+    {'iss': 'https://example.org'},
+  ]) {
+    test('invalid callback $bad cannot initiate token exchange', () async {
+      callback = bad;
+      await expectLater(auth.signIn(), throwsA(isA<ChatGptAuthException>()));
+      expect(requests, isEmpty);
+      expect(await auth.readTokens(), isNull);
+    });
+  }
+
+  for (final bad in <Map<String, dynamic>>[
+    {'nonce': 'wrong'},
+    {'aud': 'wrong'},
+    {'iss': 'wrong'},
+    {'exp': 1},
+    {'sub': ''},
+    {},
+  ]) {
+    test(
+      'rejects unverified identity ${bad.isEmpty ? "signature" : bad.keys.first}',
+      () async {
+        claims = bad;
+        tamper = bad.isEmpty;
+        await expectLater(auth.signIn(), throwsA(isA<ChatGptAuthException>()));
+        expect(await auth.readTokens(), isNull);
+      },
+    );
+  }
+
+  test(
+    'identity alone blocks inference, explicit opt-in reuses the saved registration',
+    () async {
+      granted = 'openid profile email';
+      final user = await auth.signIn();
+      expect(user.canUsePlan, isFalse);
+      final api = CodexInferenceClient(authService: auth, dio: dio);
       await expectLater(
-        service.startDeviceSignIn(),
-        throwsA(
-          isA<CodexDeviceAuthException>().having(
-            (error) => error.toString(),
-            'message',
-            contains('ChatGPT Security settings'),
-          ),
-        ),
+        api.createResponse({}),
+        throwsA(isA<ChatGptAuthException>()),
+      );
+      expect(requests.length, 2);
+      granted = scope;
+      final selected = (await auth.sessions.accounts()).single;
+      final enabled = await auth.signIn(account: selected, enablePlan: true);
+      expect(enabled.canUsePlan, isTrue);
+      final query = urls.last.queryParameters;
+      expect(query['client_id'], clientId);
+      expect(query['prompt'], 'consent');
+      expect(query['id_token_hint'], user.idToken);
+      expect(query.containsKey('agent_name_hint'), isFalse);
+      expect(query['state'], isNot(urls.first.queryParameters['state']));
+    },
+  );
+
+  test('returning callback cannot switch registration or user', () async {
+    final user = await auth.signIn();
+    final selected = (await auth.sessions.accounts()).single;
+    callback = {'client_id': 'different'};
+    await expectLater(
+      auth.signIn(account: selected),
+      throwsA(isA<ChatGptAuthException>()),
+    );
+    expect(requests.length, 2);
+    callback = {};
+    claims = {'sub': 'other'};
+    await expectLater(
+      auth.signIn(account: selected),
+      throwsA(isA<ChatGptAuthException>()),
+    );
+    expect((await auth.readTokens())!.idToken, user.idToken);
+  });
+
+  test(
+    'sign-out revokes and clears only credentials, preserving registration and host',
+    () async {
+      await auth.signIn();
+      expect(await auth.signOut(), isTrue);
+      expect(await auth.readTokens(), isNull);
+      expect(requests.last.path, '$issuer/api/accounts/oauth/revoke');
+      expect(requests.last.data, {
+        'client_id': clientId,
+        'token': 'refresh',
+        'token_type_hint': 'refresh_token',
+      });
+      await auth.signIn(account: (await auth.sessions.accounts()).single);
+      final query = urls.last.queryParameters;
+      expect(
+        query['ext_agent_host_id'],
+        urls.first.queryParameters['ext_agent_host_id'],
+      );
+      expect(query['id_token_hint'], isNull);
+      expect(query['client_id'], clientId);
+    },
+  );
+
+  test('renewals share a single exchange and rotate credentials', () async {
+    await auth.signIn();
+    final results = await Future.wait([
+      auth.refreshTokens(),
+      auth.refreshTokens(),
+    ]);
+    expect(requests.length, 3);
+    expect(results.last.accessToken, 'renewed');
+    expect(results.last.canUsePlan, isTrue);
+    expect((await auth.readTokens())!.refreshToken, 'rotated');
+    expect(requests.last.data, {
+      'grant_type': 'refresh_token',
+      'client_id': clientId,
+      'refresh_token': 'refresh',
+      'resource': openAiResource,
+    });
+  });
+
+  test('only a terminal refresh error clears credentials', () async {
+    await auth.signIn();
+    error = 'temporarily_unavailable';
+    await expectLater(
+      auth.refreshTokens(),
+      throwsA(isA<ChatGptAuthException>()),
+    );
+    expect(await auth.readTokens(), isNotNull);
+    error = 'invalid_grant';
+    await expectLater(
+      auth.refreshTokens(),
+      throwsA(isA<ChatGptAuthException>()),
+    );
+    expect(await auth.readTokens(), isNull);
+    expect(await auth.sessions.accounts(), hasLength(1));
+  });
+
+  test(
+    'invalid grant reopens authorization with the issued id and fresh state',
+    () async {
+      error = 'invalid_grant';
+      await auth.signIn();
+      expect(urls.length, 2);
+      expect(urls.last.queryParameters['client_id'], clientId);
+      expect(
+        urls.last.queryParameters['state'],
+        isNot(urls.first.queryParameters['state']),
       );
     },
   );
-}
 
-String _jwt(Map<String, Object?> claims) {
-  String segment(Object value) =>
-      base64UrlEncode(utf8.encode(jsonEncode(value))).replaceAll('=', '');
-  return '${segment({'alg': 'none'})}.${segment(claims)}.';
-}
-
-class _MemoryTokenStore implements CodexTokenStore {
-  CodexAuthTokens? tokens;
-
-  @override
-  Future<void> clear() async => tokens = null;
-
-  @override
-  Future<CodexAuthTokens?> read() async => tokens;
-
-  @override
-  Future<void> save(CodexAuthTokens tokens) async {
-    this.tokens = tokens;
+  for (final refresh in [true, false]) {
+    test(
+      'late ${refresh ? "refresh" : "login"} cannot undo cancellation',
+      () async {
+        if (refresh) await auth.signIn();
+        started = Completer<void>();
+        hold = Completer<void>();
+        final rejected = expectLater(
+          refresh ? auth.refreshTokens() : auth.signIn(),
+          throwsA(isA<ChatGptAuthException>()),
+        );
+        await started.future;
+        if (refresh) {
+          await auth.signOut();
+        } else {
+          auth.cancelSignIn();
+        }
+        hold!.complete();
+        await rejected;
+        expect(await auth.readTokens(), isNull);
+      },
+    );
   }
 }
-
-Map<String, Object?> _authResponse(RequestOptions options) {
-  if (options.path.endsWith('/deviceauth/usercode')) {
-    return {
-      'device_auth_id': 'device',
-      'user_code': 'TEST-CODE',
-      'interval': 1,
-    };
-  }
-  if (options.path.endsWith('/deviceauth/token')) {
-    return {'authorization_code': 'code', 'code_verifier': 'verifier'};
-  }
-  return {
-    'access_token': 'access',
-    'refresh_token': 'refresh',
-    'id_token': 'id',
-    'expires_in': 3600,
-  };
-}
-
-CodexAuthTokens _storedTokens() => CodexAuthTokens(
-  accessToken: 'old-access',
-  refreshToken: 'old-refresh',
-  idToken: 'old-id',
-  expiresAt: DateTime.now().subtract(const Duration(minutes: 1)),
-  chatgptAccountId: 'account',
-);
-
-CodexAuthTokens _tokens() => CodexAuthTokens(
-  accessToken: 'access',
-  refreshToken: 'refresh',
-  idToken: 'id',
-  expiresAt: DateTime.now(),
-);

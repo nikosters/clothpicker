@@ -98,9 +98,13 @@ class OutfitGenerationWorkflow {
     final feedback = await _wardrobe.feedbackSummary();
     final messages = [
       {
-        'role': 'system',
+        'role': 'developer',
         'content':
-            'You build outfits from local wardrobe item IDs. Use only provided IDs. Every suggestion must contain every pinned_item_id. Return strict JSON with suggestions.',
+            'You build outfits from local wardrobe item IDs. Use only provided IDs. Every suggestion must contain every pinned_item_id. '
+            'Prioritize the wearer’s fit notes (fit) over photo estimates (fitObservation). '
+            'Use known lengths, volume and ease to choose compatible layers and proportions. '
+            'Include one concrete fit-aware styling tip in the rationale when supported. '
+            'Do not assume sizes or invent fit details. Return strict JSON with suggestions.',
       },
       {
         'role': 'user',
@@ -166,9 +170,17 @@ class OutfitGenerationWorkflow {
     return {
       'model': codexDefaultModel,
       'store': false,
+      'reasoning': {'effort': 'medium'},
       'include': ['reasoning.encrypted_content'],
       'input': input,
-      'tools': _tools,
+      'tools': [
+        {
+          'type': 'namespace',
+          'name': 'wardrobe',
+          'description': 'Look up local clothing details.',
+          'tools': _tools,
+        },
+      ],
       'text': {
         'format': {
           'type': 'json_schema',
@@ -312,6 +324,7 @@ Map<String, Object?> _clothingItemDetails(
     'warmthLevel': item.warmthLevel,
     'formality': item.formality,
     'fit': item.fit,
+    'fitObservation': item.fitObservation,
     'materials': decodeList(item.materials),
     'pattern': item.pattern,
   };

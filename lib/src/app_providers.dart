@@ -94,9 +94,12 @@ final packingListBuilderProvider = Provider<PackingListBuilder>((ref) {
   return PackingListBuilder(ref.watch(wardrobeRepositoryProvider));
 });
 
-final codexAuthServiceProvider = Provider<CodexAuthService>((ref) {
-  return CodexAuthService();
-});
+final Provider<CodexAuthService> codexAuthServiceProvider =
+    Provider<CodexAuthService>((ref) {
+      return CodexAuthService(
+        onChanged: () => ref.invalidate(codexTokensProvider),
+      );
+    });
 
 final codexTokensProvider = FutureProvider<CodexAuthTokens?>((ref) {
   return ref.watch(codexAuthServiceProvider).readTokens();

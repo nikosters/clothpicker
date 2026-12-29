@@ -1,5 +1,5 @@
 import 'package:clothpicker/src/data/app_database.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart' as sqlite;
@@ -82,6 +82,8 @@ void main() {
     addTearDown(db.close);
     final item = (await db.select(db.clothingItems).get()).single;
     expect(item.name, 'Shirt');
+    expect(item.fitPhotoPath, isNull);
+    expect(item.fitObservation, isNull);
     expect(item.availability, 'available');
     expect(item.backgroundRemovalStatus, 'queued');
     expect(item.backgroundRemovalAttempts, 0);

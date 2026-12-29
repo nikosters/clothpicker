@@ -1,32 +1,26 @@
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
 
 import 'src/app_providers.dart';
-import 'src/widgets/garment_image.dart';
 import 'src/auth/codex_auth_service.dart';
 import 'src/data/app_database.dart';
 import 'src/data/wardrobe_repository.dart';
 import 'src/network/weather_service.dart';
+import 'src/widgets/garment_image.dart';
 import 'src/workflows/clothing_classification.dart';
 import 'src/workflows/outfit_generation.dart';
 
-const _turntableInk = Color(0xFF24282B);
-const _turntablePaper = Color(0xFFF7F8FA);
-const _turntablePaperDark = Color(0xFFEEF0F3);
-const _turntableCoral = Color(0xFF597D00);
-const _turntableCoralSoft = Color(0xFFF6DDDA);
-const _turntableAcid = Color(0xFFBEF700);
-const _turntableError = Color(0xFF9B2C1B);
-const _turntableNight = Color(0xFF16191D);
-const _turntableNightRaised = Color(0xFF22262C);
-const _turntableNightInk = Color(0xFFF7F8FA);
+part 'src/ui/theme.dart';
+part 'src/ui/chatgpt_account.dart';
+part 'src/ui/wardrobe_grid.dart';
+part 'src/ui/fit_photo.dart';
 
 void main() {
   runApp(const ProviderScope(child: ClothpickerApp()));
@@ -48,305 +42,6 @@ class ClothpickerApp extends ConsumerWidget {
       routerConfig: _router,
     );
   }
-}
-
-ThemeData clothpickerTheme(Brightness brightness) {
-  final isDark = brightness == Brightness.dark;
-  final canvas = isDark ? _turntableNight : _turntablePaper;
-  final raised = isDark ? _turntableNightRaised : _turntablePaperDark;
-  final ink = isDark ? _turntableNightInk : _turntableInk;
-  final outline = isDark ? const Color(0xFF3B424C) : const Color(0xFFDCE1E7);
-  final muted = isDark ? const Color(0xFFADB5C0) : const Color(0xFF616B78);
-  final field = isDark ? const Color(0xFF1D2126) : const Color(0xFFF1F3F5);
-  final colorScheme =
-      ColorScheme.fromSeed(
-        seedColor: _turntableCoral,
-        brightness: brightness,
-      ).copyWith(
-        primary: isDark ? _turntableAcid : ink,
-        onPrimary: isDark ? _turntableInk : canvas,
-        primaryContainer: _turntableAcid,
-        onPrimaryContainer: _turntableInk,
-        secondary: isDark ? _turntableAcid : _turntableCoral,
-        onSecondary: isDark ? _turntableInk : Colors.white,
-        secondaryContainer: raised,
-        onSecondaryContainer: ink,
-        tertiary: _turntableAcid,
-        onTertiary: _turntableInk,
-        surface: canvas,
-        onSurface: ink,
-        surfaceContainerLowest: canvas,
-        surfaceContainerLow: field,
-        surfaceContainer: raised,
-        surfaceContainerHigh: raised,
-        surfaceContainerHighest: raised,
-        errorContainer: isDark ? const Color(0xFF442824) : _turntableCoralSoft,
-        onErrorContainer: isDark ? const Color(0xFFFFB4A8) : _turntableError,
-        onSurfaceVariant: muted,
-        error: isDark ? const Color(0xFFFF8973) : _turntableError,
-        onError: isDark ? _turntableInk : _turntablePaper,
-        outline: outline,
-        outlineVariant: isDark
-            ? const Color(0xFF3B424C)
-            : const Color(0xFFDCE1E7),
-        shadow: Colors.black,
-      );
-  final base = ThemeData(useMaterial3: true, colorScheme: colorScheme);
-  const squareShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(4)),
-  );
-  final displayText = base.textTheme.copyWith(
-    displayLarge: base.textTheme.displayLarge?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -2,
-    ),
-    displayMedium: base.textTheme.displayMedium?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -1.5,
-    ),
-    headlineLarge: base.textTheme.headlineLarge?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -1,
-    ),
-    headlineMedium: base.textTheme.headlineMedium?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.7,
-    ),
-    headlineSmall: base.textTheme.headlineSmall?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.4,
-    ),
-    titleLarge: base.textTheme.titleLarge?.copyWith(
-      fontFamily: 'Roboto',
-      fontWeight: FontWeight.w700,
-      letterSpacing: -.3,
-    ),
-    titleMedium: base.textTheme.titleMedium?.copyWith(
-      fontWeight: FontWeight.w600,
-    ),
-    labelLarge: base.textTheme.labelLarge?.copyWith(
-      fontWeight: FontWeight.w600,
-      letterSpacing: .25,
-    ),
-  );
-  return base.copyWith(
-    scaffoldBackgroundColor: canvas,
-    canvasColor: canvas,
-    textTheme: displayText,
-    appBarTheme: AppBarTheme(
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      backgroundColor: canvas,
-      foregroundColor: ink,
-      surfaceTintColor: Colors.transparent,
-      shape: Border(bottom: BorderSide(color: outline)),
-      titleTextStyle: TextStyle(
-        color: ink,
-        fontFamily: 'Roboto',
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -1,
-      ),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 76,
-      elevation: 0,
-      backgroundColor: canvas,
-      indicatorColor: Colors.transparent,
-      indicatorShape: squareShape,
-      iconTheme: WidgetStateProperty.resolveWith((states) {
-        return IconThemeData(color: ink);
-      }),
-      labelTextStyle: WidgetStateProperty.resolveWith((states) {
-        return TextStyle(
-          color: states.contains(WidgetState.selected) ? ink : muted,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
-          letterSpacing: .5,
-        );
-      }),
-    ),
-    cardTheme: CardThemeData(
-      color: canvas,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.black,
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(4)),
-        side: BorderSide(color: outline),
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: canvas,
-      selectedColor: _turntableAcid,
-      disabledColor: raised,
-      checkmarkColor: _turntableInk,
-      labelStyle: WidgetStateTextStyle.resolveWith(
-        (states) => TextStyle(
-          color: states.contains(WidgetState.selected) ? _turntableInk : ink,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      secondaryLabelStyle: const TextStyle(
-        color: _turntableInk,
-        fontWeight: FontWeight.w700,
-      ),
-      side: BorderSide(color: outline),
-      shape: squareShape,
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        backgroundColor: isDark ? raised : ink,
-        foregroundColor: isDark ? ink : canvas,
-        disabledBackgroundColor: raised,
-        disabledForegroundColor: muted,
-        shape: squareShape,
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          letterSpacing: .35,
-        ),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(48, 48),
-        foregroundColor: ink,
-        side: BorderSide(color: outline, width: 1.3),
-        shape: squareShape,
-        textStyle: const TextStyle(
-          fontWeight: FontWeight.w600,
-          letterSpacing: .25,
-        ),
-      ),
-    ),
-    textButtonTheme: TextButtonThemeData(
-      style: TextButton.styleFrom(
-        foregroundColor: ink,
-        shape: squareShape,
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
-      ),
-    ),
-    iconButtonTheme: IconButtonThemeData(
-      style: IconButton.styleFrom(foregroundColor: ink, shape: squareShape),
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: field,
-      labelStyle: TextStyle(color: muted),
-      floatingLabelStyle: TextStyle(color: ink, fontWeight: FontWeight.w600),
-      border: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(4)),
-        borderSide: BorderSide(color: outline),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(4)),
-        borderSide: BorderSide(color: outline),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: const BorderRadius.all(Radius.circular(4)),
-        borderSide: BorderSide(color: colorScheme.primary, width: 2),
-      ),
-    ),
-    searchBarTheme: SearchBarThemeData(
-      backgroundColor: WidgetStatePropertyAll(field),
-      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-      elevation: const WidgetStatePropertyAll(0),
-      shape: const WidgetStatePropertyAll(squareShape),
-      side: WidgetStatePropertyAll(BorderSide(color: outline)),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: canvas,
-      surfaceTintColor: Colors.transparent,
-      shape: squareShape,
-      titleTextStyle: TextStyle(
-        color: ink,
-        fontFamily: 'Roboto',
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-      ),
-    ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: canvas,
-      surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: canvas,
-      modalBarrierColor: Colors.black54,
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-        side: BorderSide(color: outline),
-      ),
-    ),
-    tabBarTheme: TabBarThemeData(
-      labelColor: ink,
-      unselectedLabelColor: muted,
-      indicatorColor: isDark ? _turntableAcid : _turntableCoral,
-      indicatorSize: TabBarIndicatorSize.tab,
-      dividerColor: outline,
-      labelStyle: const TextStyle(
-        fontWeight: FontWeight.w600,
-        letterSpacing: .3,
-      ),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      backgroundColor: isDark ? raised : _turntableInk,
-      contentTextStyle: TextStyle(color: _turntablePaper),
-      actionTextColor: _turntableAcid,
-      behavior: SnackBarBehavior.floating,
-      shape: squareShape,
-    ),
-    dividerTheme: DividerThemeData(
-      color: outline.withValues(alpha: .4),
-      thickness: 1,
-      space: 1,
-    ),
-    listTileTheme: ListTileThemeData(
-      iconColor: ink,
-      textColor: ink,
-      shape: squareShape,
-    ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: colorScheme.primary,
-      linearTrackColor: raised,
-      circularTrackColor: raised,
-    ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((states) {
-        return states.contains(WidgetState.selected) ? _turntableInk : canvas;
-      }),
-      trackColor: WidgetStateProperty.resolveWith((states) {
-        return states.contains(WidgetState.selected) ? _turntableAcid : raised;
-      }),
-    ),
-    sliderTheme: SliderThemeData(
-      activeTrackColor: colorScheme.primary,
-      inactiveTrackColor: raised,
-      thumbColor: ink,
-      overlayColor: colorScheme.primary.withValues(alpha: .12),
-    ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: ButtonStyle(
-        backgroundColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.selected)
-              ? _turntableAcid
-              : canvas;
-        }),
-        foregroundColor: WidgetStateProperty.resolveWith((states) {
-          return states.contains(WidgetState.selected) ? _turntableInk : ink;
-        }),
-        side: WidgetStatePropertyAll(BorderSide(color: outline)),
-        shape: const WidgetStatePropertyAll(squareShape),
-        textStyle: const WidgetStatePropertyAll(
-          TextStyle(fontWeight: FontWeight.w600),
-        ),
-      ),
-    ),
-  );
 }
 
 final _router = GoRouter(
@@ -376,6 +71,11 @@ final _router = GoRouter(
           OutfitDetailScreen(id: state.pathParameters['id']!),
     ),
     GoRoute(
+      path: '/saved',
+      builder: (_, _) =>
+          const AppShell(title: 'Saved outfits', child: SavedOutfitsView()),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
     ),
@@ -396,81 +96,78 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final path = GoRouterState.of(context).uri.path;
+    const tabs = ['/', '/outfits', '/add', '/saved', '/settings'];
+    final index = tabs.indexOf(path);
+    final root = index >= 0 && path != '/add' && !context.canPop();
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 76,
-        titleSpacing: 20,
-        title: Text(title),
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: actions,
+        leading: root
+            ? null
+            : BackButton(
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/');
+                  }
+                },
+              ),
       ),
       body: SafeArea(child: child),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: Theme.of(context).colorScheme.outline),
-          ),
-        ),
-        child: NavigationBar(
-          selectedIndex: _selectedIndex(context),
-          onDestinationSelected: (index) {
-            switch (index) {
-              case 0:
-                context.go('/');
-              case 1:
-                context.go('/outfits');
-              case 2:
-                context.go('/settings');
-            }
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.checkroom_outlined),
-              selectedIcon: _SelectedNavigationIcon(Icons.checkroom_outlined),
-              label: 'Wardrobe',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.dry_cleaning_outlined),
-              selectedIcon: _SelectedNavigationIcon(
-                Icons.dry_cleaning_outlined,
+      bottomNavigationBar: !root
+          ? null
+          : DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                    width: .6,
+                  ),
+                ),
               ),
-              label: 'Outfits',
+              child: NavigationBar(
+                selectedIndex: index,
+                onDestinationSelected: (target) {
+                  if (target == 2) {
+                    context.push('/add');
+                  } else if (index != target) {
+                    context.go(tabs[target]);
+                  }
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.grid_view_outlined),
+                    selectedIcon: Icon(Icons.grid_view_rounded),
+                    label: 'Wardrobe',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.style_outlined),
+                    selectedIcon: Icon(Icons.style),
+                    label: 'Outfits',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.add_box_outlined, size: 31),
+                    label: 'Add clothing',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.bookmark_border_rounded),
+                    selectedIcon: Icon(Icons.bookmark_rounded),
+                    label: 'Saved',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings),
+                    label: 'Settings',
+                  ),
+                ],
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.settings_outlined),
-              selectedIcon: _SelectedNavigationIcon(Icons.settings_outlined),
-              label: 'Settings',
-            ),
-          ],
-        ),
-      ),
     );
   }
-
-  int _selectedIndex(BuildContext context) {
-    final path = GoRouterState.of(context).uri.path;
-    if (path.startsWith('/outfits')) {
-      return 1;
-    }
-    if (path.startsWith('/settings')) {
-      return 2;
-    }
-    return 0;
-  }
-}
-
-class _SelectedNavigationIcon extends StatelessWidget {
-  const _SelectedNavigationIcon(this.icon);
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, color: Theme.of(context).colorScheme.onSurface),
-      const SizedBox(height: 5),
-      Container(width: 24, height: 3, color: _turntableAcid),
-    ],
-  );
 }
 
 class WardrobeScreen extends ConsumerStatefulWidget {
@@ -482,10 +179,7 @@ class WardrobeScreen extends ConsumerStatefulWidget {
 
 class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
   final _searchController = TextEditingController();
-  PageController _pageController = PageController();
-  String? _visibleItemIds;
   bool _showSearch = false;
-  int _selectedIndex = 0;
   String? _category;
   String? _color;
   String? _season;
@@ -496,7 +190,6 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
-    _pageController.dispose();
     super.dispose();
   }
 
@@ -537,100 +230,25 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
             child: const Icon(Icons.tune_outlined),
           ),
         ),
-        IconButton(
-          tooltip: 'Add clothing',
-          onPressed: () => context.go('/add'),
-          icon: const Icon(Icons.add),
-        ),
       ],
       child: Column(
         children: [
           if (_showSearch)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: SearchBar(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: TextField(
+                autofocus: true,
                 controller: _searchController,
-                hintText: 'Search your wardrobe',
-                leading: const Icon(Icons.search),
-                onChanged: (_) => setState(() => _selectedIndex = 0),
-              ),
-            ),
-          Container(
-            height: 56,
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: Theme.of(context).colorScheme.outline,
+                decoration: const InputDecoration(
+                  hintText: 'Search items, colors or fit',
+                  prefixIcon: Icon(Icons.search),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              scrollDirection: Axis.horizontal,
-              itemCount: _wardrobeCategories.length,
-              itemBuilder: (context, index) {
-                final choice = _wardrobeCategories[index];
-                final selected = _category == choice.value;
-                final colors = Theme.of(context).colorScheme;
-                return Semantics(
-                  selected: selected,
-                  child: InkWell(
-                    onTap: () => setState(() {
-                      _category = choice.value;
-                      _selectedIndex = 0;
-                    }),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 18),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? (Theme.of(context).brightness == Brightness.dark
-                                  ? colors.surfaceContainerHighest
-                                  : colors.onSurface)
-                            : null,
-                        border: Border(
-                          bottom: BorderSide(
-                            color: selected
-                                ? _turntableAcid
-                                : Colors.transparent,
-                            width: 3,
-                          ),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          if (choice.value != null) ...[
-                            Icon(
-                              choice.icon,
-                              size: 23,
-                              color: selected
-                                  ? (Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? colors.onSurface
-                                        : colors.surface)
-                                  : colors.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 9),
-                          ],
-                          Text(
-                            choice.label,
-                            style: TextStyle(
-                              color: selected
-                                  ? (Theme.of(context).brightness ==
-                                            Brightness.dark
-                                        ? colors.onSurface
-                                        : colors.surface)
-                                  : colors.onSurfaceVariant,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+          _CategoryStrip(
+            selected: _category,
+            onSelect: (value) => setState(() => _category = value),
           ),
           Expanded(
             child: StreamBuilder<List<ClothingItem>>(
@@ -641,93 +259,69 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
                     child: Text('Database error: ${snapshot.error}'),
                   );
                 }
-                if (!snapshot.hasData) {
+                final rows = snapshot.data;
+                if (rows == null) {
                   return const Center(child: CircularProgressIndicator());
                 }
-                final rows = snapshot.data!;
                 if (rows.isEmpty) {
-                  return _EmptyState(
-                    icon: Icons.checkroom_outlined,
-                    title: query.search.isEmpty
-                        ? 'No clothing here'
-                        : 'No matches',
-                    body: query.search.isEmpty
-                        ? 'Add an item or change the current filters.'
-                        : 'Try a shorter search or clear the filters.',
+                  final filtered =
+                      _category != null ||
+                      _color != null ||
+                      _season != null ||
+                      _availability != null ||
+                      query.search.isNotEmpty;
+                  return Center(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _EmptyState(
+                            icon: filtered
+                                ? Icons.search_off
+                                : Icons.checkroom_rounded,
+                            title: filtered ? 'No matches' : 'Your first piece',
+                            body: filtered
+                                ? 'Try a different search or category.'
+                                : 'Take a photo or choose one from your gallery to start your wardrobe.',
+                          ),
+                          FilledButton(
+                            onPressed: filtered
+                                ? () => setState(() {
+                                    _category = _color = _season =
+                                        _availability = null;
+                                    _searchController.clear();
+                                  })
+                                : () => context.push('/add'),
+                            child: Text(
+                              filtered ? 'Clear filters' : 'Add clothing',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   );
                 }
-                final selectedIndex = _selectedIndex < rows.length
-                    ? _selectedIndex
-                    : 0;
-                final visibleItemIds = rows.map((item) => item.id).join();
-                if (_visibleItemIds != visibleItemIds) {
-                  _visibleItemIds = visibleItemIds;
-                  final previousController = _pageController;
-                  _pageController = PageController(initialPage: selectedIndex);
-                  WidgetsBinding.instance.addPostFrameCallback(
-                    (_) => previousController.dispose(),
-                  );
-                }
-                final selected = rows[selectedIndex];
-                return ListView(
-                  padding: const EdgeInsets.only(bottom: 20),
-                  children: [
-                    SizedBox(
-                      height: (MediaQuery.sizeOf(context).height * .39).clamp(
-                        260.0,
-                        520.0,
-                      ),
-                      child: PageView.builder(
-                        key: ValueKey(rows.map((item) => item.id).join()),
-                        controller: _pageController,
-                        itemCount: rows.length,
-                        onPageChanged: (index) =>
-                            setState(() => _selectedIndex = index),
-                        itemBuilder: (context, index) => _WardrobeSlide(
-                          item: rows[index],
-                          index: index,
-                          total: rows.length,
-                          onPrevious: index > 0
-                              ? () => _pageController.previousPage(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOut,
-                                )
-                              : null,
-                          onNext: index < rows.length - 1
-                              ? () => _pageController.nextPage(
-                                  duration: const Duration(milliseconds: 220),
-                                  curve: Curves.easeOut,
-                                )
-                              : null,
-                          onRetry: () => ref
-                              .read(backgroundRemovalQueueProvider)
-                              .retryNow(rows[index].id),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _WardrobeThumbnailRail(
-                      items: rows,
-                      selectedIndex: selectedIndex,
-                      onSelected: (index) {
-                        _pageController.animateToPage(
-                          index,
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                        );
-                        setState(() => _selectedIndex = index);
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: _WardrobeItemPanel(
-                        key: ValueKey(selected.id),
-                        item: selected,
-                        repository: repository,
-                      ),
-                    ),
-                  ],
+                return GridView.builder(
+                  key: ValueKey((
+                    _category,
+                    _color,
+                    _season,
+                    _availability,
+                    query.search,
+                    _sort,
+                  )),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: (MediaQuery.sizeOf(context).width ~/ 150)
+                        .clamp(3, 8),
+                    mainAxisSpacing: 2,
+                    crossAxisSpacing: 2,
+                    childAspectRatio: .75,
+                  ),
+                  itemCount: rows.length,
+                  itemBuilder: (context, index) =>
+                      _GarmentTile(item: rows[index]),
                 );
               },
             ),
@@ -750,7 +344,7 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
         sort: _sort,
       ),
     );
-    if (result == null) return;
+    if (result == null || !mounted) return;
     setState(() {
       _category = result.category;
       _color = result.color;
@@ -758,321 +352,8 @@ class _WardrobeScreenState extends ConsumerState<WardrobeScreen> {
       _availability = result.availability;
       _includeArchived = result.includeArchived;
       _sort = result.sort;
-      _selectedIndex = 0;
     });
   }
-}
-
-const _wardrobeCategories = [
-  _WardrobeCategory(null, 'All', Icons.checkroom_outlined),
-  _WardrobeCategory('top', 'Tops', Icons.dry_cleaning_outlined),
-  _WardrobeCategory('bottom', 'Bottoms', Icons.straighten_outlined),
-  _WardrobeCategory('dress', 'Dresses', Icons.woman_outlined),
-  _WardrobeCategory('outerwear', 'Outerwear', Icons.ac_unit_outlined),
-  _WardrobeCategory('shoes', 'Shoes', Icons.hiking_outlined),
-  _WardrobeCategory('accessory', 'Accessories', Icons.shopping_bag_outlined),
-];
-
-class _WardrobeCategory {
-  const _WardrobeCategory(this.value, this.label, this.icon);
-  final String? value;
-  final String label;
-  final IconData icon;
-}
-
-class _WardrobeSlide extends StatelessWidget {
-  const _WardrobeSlide({
-    required this.item,
-    required this.index,
-    required this.total,
-    required this.onRetry,
-    this.onPrevious,
-    this.onNext,
-  });
-  final ClothingItem item;
-  final int index;
-  final int total;
-  final VoidCallback onRetry;
-  final VoidCallback? onPrevious;
-  final VoidCallback? onNext;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        ColoredBox(
-          color: colors.surfaceContainerHighest.withValues(alpha: .45),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(48, 28, 48, 22),
-          child: InkWell(
-            onTap: () => context.push<void>('/clothing/${item.id}'),
-            child: Hero(
-              tag: 'clothing-${item.id}',
-              child: GarmentImage(
-                originalPath: item.imagePathOriginal,
-                cutoutPath: item.imagePathCutout,
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: 20,
-          top: 18,
-          child: Text(
-            '${(index + 1).toString().padLeft(2, '0')} / ${total.toString().padLeft(2, '0')}',
-            style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Padding(
-            padding: const EdgeInsets.only(left: 12),
-            child: IconButton.outlined(
-              tooltip: 'Previous item',
-              onPressed: onPrevious,
-              icon: const Icon(Icons.chevron_left, size: 28),
-            ),
-          ),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: IconButton.outlined(
-              tooltip: 'Next item',
-              onPressed: onNext,
-              icon: const Icon(Icons.chevron_right, size: 28),
-            ),
-          ),
-        ),
-        if (const {
-          'queued',
-          'processing',
-          'failed',
-        }.contains(item.backgroundRemovalStatus))
-          Positioned(
-            right: 16,
-            bottom: 12,
-            child: _BackgroundStatusPill(item: item, onRetry: onRetry),
-          ),
-      ],
-    );
-  }
-}
-
-class _BackgroundStatusPill extends StatelessWidget {
-  const _BackgroundStatusPill({required this.item, required this.onRetry});
-  final ClothingItem item;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final failed = item.backgroundRemovalStatus == 'failed';
-    final processing = item.backgroundRemovalStatus == 'processing';
-    return Material(
-      color: failed ? colors.errorContainer : colors.surfaceContainerHighest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(3),
-        side: BorderSide(color: colors.outline),
-      ),
-      child: InkWell(
-        onTap: failed ? onRetry : null,
-        borderRadius: BorderRadius.circular(3),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (processing)
-                const SizedBox.square(
-                  dimension: 14,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              else
-                Icon(
-                  failed ? Icons.refresh : Icons.schedule,
-                  size: 16,
-                  color: failed ? colors.onErrorContainer : colors.onSurface,
-                ),
-              const SizedBox(width: 7),
-              Text(
-                failed
-                    ? 'Retry background'
-                    : processing
-                    ? 'Removing background'
-                    : 'Waiting in queue',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: failed ? colors.onErrorContainer : colors.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _WardrobeThumbnailRail extends StatelessWidget {
-  const _WardrobeThumbnailRail({
-    required this.items,
-    required this.selectedIndex,
-    required this.onSelected,
-  });
-  final List<ClothingItem> items;
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Container(
-      height: 74,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.outline)),
-      ),
-      child: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final item = items[index];
-          final selected = index == selectedIndex;
-          return Semantics(
-            selected: selected,
-            label: item.name,
-            child: Tooltip(
-              message: item.name,
-              child: InkWell(
-                onTap: () => onSelected(index),
-                child: Container(
-                  width: 58,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withValues(alpha: .4),
-                    border: Border.all(
-                      color: selected ? colors.onSurface : colors.outline,
-                    ),
-                  ),
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(5),
-                        child: GarmentImage(
-                          originalPath:
-                              item.thumbnailPath ?? item.imagePathOriginal,
-                          cutoutPath: item.imagePathCutout,
-                        ),
-                      ),
-                      if (selected)
-                        Align(
-                          alignment: Alignment.bottomCenter,
-                          child: Container(height: 3, color: _turntableAcid),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _WardrobeItemPanel extends StatelessWidget {
-  const _WardrobeItemPanel({
-    required this.item,
-    required this.repository,
-    super.key,
-  });
-
-  final ClothingItem item;
-  final WardrobeRepository repository;
-
-  @override
-  Widget build(BuildContext context) {
-    final seasons = repository.decodeListField(item.seasonTags);
-    final materials = repository.decodeListField(item.materials);
-    final colors = repository.decodeListField(item.primaryColors);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 2, 4, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 3),
-          Text(
-            [item.category, item.subCategory]
-                .whereType<String>()
-                .where((value) => value.isNotEmpty)
-                .join('  •  '),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if ((item.description ?? '').isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              item.description!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              if (seasons.isNotEmpty)
-                _MetadataChip(Icons.eco_outlined, seasons.join(', ')),
-              if (colors.isNotEmpty)
-                _MetadataChip(Icons.palette_outlined, colors.join(', ')),
-              if (materials.isNotEmpty)
-                _MetadataChip(Icons.texture_outlined, materials.join(', ')),
-              if (item.availability != 'available')
-                _MetadataChip(Icons.info_outline, item.availability),
-            ],
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: () => context.push<void>('/clothing/${item.id}'),
-              icon: const Icon(Icons.open_in_new_outlined),
-              label: const Text('Open item'),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MetadataChip extends StatelessWidget {
-  const _MetadataChip(this.icon, this.label);
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Chip(
-    avatar: Icon(
-      icon,
-      size: 18,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    ),
-    label: Text(label, style: const TextStyle(fontWeight: FontWeight.w400)),
-    side: BorderSide(color: Theme.of(context).colorScheme.outline),
-    backgroundColor: Theme.of(
-      context,
-    ).colorScheme.surfaceContainerHighest.withValues(alpha: .45),
-  );
 }
 
 class _WardrobeFilters extends StatefulWidget {
@@ -1107,7 +388,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1118,6 +399,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
             ),
             const SizedBox(height: 16),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _category,
               decoration: const InputDecoration(
                 labelText: 'Category',
@@ -1139,6 +421,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _color,
               decoration: const InputDecoration(
                 labelText: 'Color',
@@ -1166,6 +449,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _season,
               decoration: const InputDecoration(
                 labelText: 'Season',
@@ -1186,6 +470,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String?>(
+              isExpanded: true,
               initialValue: _availability,
               decoration: const InputDecoration(
                 labelText: 'Availability',
@@ -1207,6 +492,7 @@ class _WardrobeFiltersState extends State<_WardrobeFilters> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<ClothingSort>(
+              isExpanded: true,
               initialValue: _sort,
               decoration: const InputDecoration(
                 labelText: 'Sort',
@@ -1280,7 +566,11 @@ class AddClothingScreen extends ConsumerStatefulWidget {
 class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
   final _noteController = TextEditingController();
   final _uuid = const Uuid();
-  XFile? _image;
+  String? _image;
+  String? _fitPath;
+  final _fit = TextEditingController();
+  bool _picking = false;
+  bool get _busy => _picking || _saving || _classifying;
   ClothingClassification? _classification;
   bool _classifying = false;
   bool _removeBackground = false;
@@ -1288,6 +578,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
 
   @override
   void dispose() {
+    _fit.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -1296,30 +587,44 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
   Widget build(BuildContext context) {
     return AppShell(
       title: 'Add clothing',
+      actions: [
+        if (ref.watch(codexTokensProvider).asData?.value == null)
+          TextButton(
+            onPressed: _busy ? null : () => context.push('/settings'),
+            child: const Text('Sign in'),
+          ),
+      ],
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           AspectRatio(
-            aspectRatio: 1,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outline,
+            aspectRatio: 1.35,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                child: InkWell(
+                  onTap: _busy ? null : _pickImage,
+                  child: _image == null
+                      ? const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.add_photo_alternate_outlined, size: 40),
+                            SizedBox(height: 10),
+                            Text('Add an item photo'),
+                          ],
+                        )
+                      : Image.file(File(_image!), fit: BoxFit.contain),
                 ),
               ),
-              child: _image == null
-                  ? const Icon(Icons.add_photo_alternate_outlined, size: 48)
-                  : Image.file(File(_image!.path), fit: BoxFit.cover),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
-                  onPressed: _saving || _classifying
+                child: OutlinedButton.icon(
+                  onPressed: _busy
                       ? null
                       : () => _pickImage(ImageSource.gallery),
                   icon: const Icon(Icons.photo_library_outlined),
@@ -1329,7 +634,7 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _saving || _classifying
+                  onPressed: _busy
                       ? null
                       : () => _pickImage(ImageSource.camera),
                   icon: const Icon(Icons.camera_alt_outlined),
@@ -1339,83 +644,101 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
             ],
           ),
           const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: _image == null || _classifying || _saving
+          _FitPhoto(
+            path: _fitPath,
+            onChanged: _busy
                 ? null
-                : _classify,
-            icon: _classifying
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.auto_awesome_outlined),
-            label: Text(
-              _classification == null
-                  ? 'Classify item'
-                  : 'Reclassify with notes',
+                : (path) => setState(() {
+                    _fitPath = path;
+                    _classification = null;
+                  }),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _fit,
+            enabled: !_busy,
+            maxLines: 2,
+            minLines: 1,
+            decoration: const InputDecoration(
+              labelText: 'My fit notes',
+              hintText: 'Roomy sleeves, cropped at the waist',
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           TextField(
             controller: _noteController,
-            minLines: 3,
+            enabled: !_busy,
+            minLines: 1,
             maxLines: 4,
-            decoration: const InputDecoration(
-              labelText: 'Notes for AI',
-              border: OutlineInputBorder(),
-            ),
+            decoration: const InputDecoration(labelText: 'Notes for AI'),
           ),
-          if (_classification != null) ...[
-            const SizedBox(height: 12),
-            _ClassificationPreview(classification: _classification!),
-          ],
-          const SizedBox(height: 12),
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: SwitchListTile.adaptive(
-              value: _removeBackground,
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _removeBackground = value),
-              secondary: const Icon(Icons.content_cut_outlined),
-              title: const Text('Remove photo background'),
-              subtitle: const Text('Processed on your device after saving.'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: _saving || _classifying || _classification == null
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            value: _removeBackground,
+            onChanged: _busy
                 ? null
-                : _save,
-            icon: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.add_outlined),
-            label: const Text('Add to wardrobe'),
+                : (value) => setState(() => _removeBackground = value),
+            title: const Text('Remove background'),
+            subtitle: const Text(
+              'Uses on-device segmentation. First use may download a model.',
+            ),
           ),
+          const SizedBox(height: 8),
+          if (_classification != null) ...[
+            _ClassificationPreview(classification: _classification!),
+            if (_fitPath != null) ...[
+              const SizedBox(height: 12),
+              _FitResult(_classification!.fitObservation),
+            ],
+            const SizedBox(height: 12),
+          ],
+          if (_classification == null)
+            FilledButton.icon(
+              onPressed: _image == null || _busy ? null : _classify,
+              icon: _classifying
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.auto_awesome_outlined),
+              label: Text(
+                _fitPath == null ? 'Classify item' : 'Classify and analyze fit',
+              ),
+            )
+          else ...[
+            OutlinedButton(
+              onPressed: _busy ? null : _classify,
+              child: const Text('Analyze again'),
+            ),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: _busy ? null : _save,
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add_outlined),
+              label: const Text('Add to wardrobe'),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Future<void> _pickImage(ImageSource source) async {
-    final picker = ImagePicker();
-    final image = await picker.pickImage(
-      source: source,
-      maxWidth: 1600,
-      maxHeight: 1600,
-      imageQuality: 82,
-    );
-    if (image == null || !mounted) {
-      return;
+  Future<void> _pickImage([ImageSource? source]) async {
+    setState(() => _picking = true);
+    try {
+      final image = await _choosePhoto(context, source: source);
+      if (image == null || !mounted) return;
+      setState(() {
+        _image = image;
+        _classification = null;
+      });
+    } finally {
+      if (mounted) setState(() => _picking = false);
     }
-    setState(() {
-      _image = image;
-      _classification = null;
-      _removeBackground = false;
-    });
   }
 
   Future<void> _classify() async {
@@ -1423,7 +746,8 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
     try {
       final workflow = ref.read(clothingClassificationWorkflowProvider);
       final result = await workflow.classifyImage(
-        File(_image!.path),
+        File(_image!),
+        fitPhoto: _fitPath == null ? null : File(_fitPath!),
         note: _noteController.text,
       );
       if (!mounted) {
@@ -1462,27 +786,36 @@ class _AddClothingScreenState extends ConsumerState<AddClothingScreen> {
     try {
       final classification = _classification!;
       final id = _uuid.v4();
-      persistedImagePath = await imageStore.importImage(File(_image!.path), id);
+      persistedImagePath = await imageStore.importImage(File(_image!), id);
       thumbnailPath = await imageStore.createThumbnail(persistedImagePath, id);
-      await repository.upsertClothing(
-        ClothingDraft(
-          id: id,
-          name: classification.name,
-          category: classification.category,
-          subCategory: classification.subCategory,
-          description: classification.description,
-          userNotes: note,
-          imagePathOriginal: persistedImagePath,
-          thumbnailPath: thumbnailPath,
-          primaryColors: classification.colors,
-          styleTags: classification.tags,
-          seasonTags: classification.season,
-          materials: [
-            if (classification.material != null) classification.material!,
-          ],
-          formality: classification.formality,
-          classificationStatus: 'classified',
-          backgroundRemovalStatus: removeBackground ? 'queued' : 'notRequested',
+      await imageStore.saveWithFitPhoto(
+        previous: null,
+        selected: _fitPath,
+        save: (path) => repository.upsertClothing(
+          ClothingDraft(
+            fitPhotoPath: path,
+            fitObservation: classification.fitObservation,
+            fit: _normalizedNote(_fit.text),
+            id: id,
+            name: classification.name,
+            category: classification.category,
+            subCategory: classification.subCategory,
+            description: classification.description,
+            userNotes: note,
+            imagePathOriginal: persistedImagePath!,
+            thumbnailPath: thumbnailPath,
+            primaryColors: classification.colors,
+            styleTags: classification.tags,
+            seasonTags: classification.season,
+            materials: [
+              if (classification.material != null) classification.material!,
+            ],
+            formality: classification.formality,
+            classificationStatus: 'classified',
+            backgroundRemovalStatus: removeBackground
+                ? 'queued'
+                : 'notRequested',
+          ),
         ),
       );
       if (mounted) {
@@ -1524,14 +857,13 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
   bool _loadedNotes = false;
   bool _savingNotes = false;
   bool _reclassifying = false;
-  bool _removingBackground = false;
   bool _showOriginal = false;
-  late Future<ClothingItem?> _itemFuture;
+  late Stream<ClothingItem?> _itemStream;
 
   @override
   void initState() {
     super.initState();
-    _itemFuture = _loadItem();
+    _itemStream = _loadItem();
   }
 
   @override
@@ -1543,18 +875,18 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
   @override
   Widget build(BuildContext context) {
     return AppShell(
-      title: 'Clothing',
-      child: FutureBuilder<ClothingItem?>(
-        future: _itemFuture,
+      title: 'Item details',
+      child: StreamBuilder<ClothingItem?>(
+        stream: _itemStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return _ErrorState(
               message: 'Could not load this item: ${snapshot.error}',
-              onRetry: () => setState(() => _itemFuture = _loadItem()),
+              onRetry: () => setState(() => _itemStream = _loadItem()),
             );
           }
           final item = snapshot.data;
-          if (snapshot.connectionState != ConnectionState.done) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
           if (item == null) {
@@ -1573,22 +905,11 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
             children: [
               AspectRatio(
                 aspectRatio: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: GarmentImage(
-                      originalPath: item.imagePathOriginal,
-                      cutoutPath: _showOriginal ? null : item.imagePathCutout,
-                    ),
+                child: Hero(
+                  tag: 'clothing-${item.id}',
+                  child: GarmentImage(
+                    originalPath: item.imagePathOriginal,
+                    cutoutPath: _showOriginal ? null : item.imagePathCutout,
                   ),
                 ),
               ),
@@ -1598,47 +919,82 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                       setState(() => _showOriginal = !_showOriginal),
                   child: Text(_showOriginal ? 'Show cutout' : 'Show original'),
                 ),
-              OutlinedButton.icon(
-                onPressed: _removingBackground
-                    ? null
-                    : () => _removeItemBackground(item),
-                icon: _removingBackground
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.content_cut),
-                label: Text(
-                  _removingBackground
-                      ? 'Removing background'
-                      : item.imagePathCutout == null
-                      ? 'Remove background'
-                      : 'Redo cutout',
-                ),
-              ),
-              if (item.backgroundRemovalError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    item.backgroundRemovalError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ),
               const SizedBox(height: 16),
               _ItemMetadata(item: item),
+              if (item.fit != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  'My fit notes',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                Text(item.fit!),
+              ],
+              if (item.fitPhotoPath != null) ...[
+                const SizedBox(height: 16),
+                _SavedFit(
+                  photo: item.fitPhotoPath!,
+                  observation: item.fitObservation,
+                ),
+              ],
               const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.tonalIcon(
-                  onPressed: () => _editItem(item),
+                  onPressed: _reclassifying || _savingNotes
+                      ? null
+                      : () => _editItem(item),
                   icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit details'),
+                  label: const Text('Edit details and fit'),
                 ),
               ),
               const SizedBox(height: 12),
+              if (item.backgroundRemovalStatus == 'processing' ||
+                  item.backgroundRemovalStatus == 'queued')
+                const ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  title: Text('Removing background…'),
+                )
+              else
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.content_cut_outlined),
+                  title: Text(
+                    item.backgroundRemovalStatus == 'failed'
+                        ? 'Retry background removal'
+                        : item.imagePathCutout == null
+                        ? 'Remove background'
+                        : 'Redo cutout',
+                  ),
+                  subtitle: Text(
+                    item.backgroundRemovalError ??
+                        (item.imagePathCutout == null
+                            ? 'Uses on-device segmentation. First use may download a model.'
+                            : 'Replace this cutout using the original photo.'),
+                  ),
+                  onTap: () async {
+                    if (item.imagePathCutout != null &&
+                        !await _confirm(
+                          context,
+                          title: 'Replace cutout?',
+                          body:
+                              'This replaces the current cutout with a new one made on this device. Your original photo stays unchanged.',
+                        )) {
+                      return;
+                    }
+                    if (!mounted) return;
+                    setState(() => _showOriginal = false);
+                    await ref
+                        .read(backgroundRemovalQueueProvider)
+                        .retryNow(item.id);
+                  },
+                ),
+              const SizedBox(height: 12),
               DropdownButtonFormField<String>(
+                isExpanded: true,
                 initialValue: item.availability,
                 decoration: const InputDecoration(
                   labelText: 'Availability',
@@ -1658,9 +1014,11 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                   ),
                   DropdownMenuItem(value: 'stored', child: Text('Stored away')),
                 ],
-                onChanged: (value) {
-                  if (value != null) _setAvailability(value);
-                },
+                onChanged: _reclassifying || _savingNotes
+                    ? null
+                    : (value) {
+                        if (value != null) _setAvailability(value);
+                      },
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
@@ -1668,7 +1026,9 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                 icon: const Icon(Icons.event_available_outlined),
                 label: const Text('Mark as worn today'),
               ),
+              const SizedBox(height: 12),
               TextField(
+                enabled: !_reclassifying && !_savingNotes,
                 controller: _noteController,
                 minLines: 3,
                 maxLines: 4,
@@ -1678,6 +1038,14 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                 ),
               ),
               const SizedBox(height: 12),
+              if (item.fitPhotoPath != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Reclassifying sends the item and fit photos to OpenAI.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               FilledButton.icon(
                 onPressed: _reclassifying || _savingNotes
                     ? null
@@ -1732,23 +1100,8 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
     );
   }
 
-  Future<void> _removeItemBackground(ClothingItem item) async {
-    setState(() => _removingBackground = true);
-    try {
-      await ref.read(backgroundRemovalQueueProvider).retryNow(item.id);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _removingBackground = false;
-          _showOriginal = false;
-        });
-        _reload();
-      }
-    }
-  }
-
-  Future<ClothingItem?> _loadItem() {
-    return ref.read(wardrobeRepositoryProvider).getClothing(widget.id);
+  Stream<ClothingItem?> _loadItem() {
+    return ref.read(wardrobeRepositoryProvider).watchItem(widget.id);
   }
 
   Future<void> _editItem(ClothingItem item) async {
@@ -1762,15 +1115,14 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
     await ref
         .read(wardrobeRepositoryProvider)
         .setClothingAvailability(widget.id, value);
-    _reload();
   }
 
   Future<void> _markWorn(ClothingItem item) async {
     await ref
         .read(wardrobeRepositoryProvider)
         .recordClothingWear(id: const Uuid().v4(), clothingId: item.id);
-    ref.invalidate(wearEventsProvider);
     if (mounted) {
+      ref.invalidate(wearEventsProvider);
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Wear recorded.')));
@@ -1785,13 +1137,12 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
   }
 
   void _reload() {
+    if (!mounted) return;
     ref.invalidate(clothingItemsProvider);
-    if (mounted) {
-      setState(() {
-        _loadedNotes = false;
-        _itemFuture = _loadItem();
-      });
-    }
+    setState(() {
+      _loadedNotes = false;
+      _itemStream = _loadItem();
+    });
   }
 
   Future<void> _saveNotes() async {
@@ -1803,8 +1154,8 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
             widget.id,
             _normalizedNote(_noteController.text),
           );
-      ref.invalidate(clothingItemsProvider);
       if (mounted) {
+        ref.invalidate(clothingItemsProvider);
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('Notes saved.')));
@@ -1828,12 +1179,13 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
       final workflow = ref.read(clothingClassificationWorkflowProvider);
       final classification = await workflow.classifyImage(
         File(item.imagePathOriginal),
+        fitPhoto: item.fitPhotoPath == null ? null : File(item.fitPhotoPath!),
         note: _noteController.text,
       );
       if (!mounted) return;
       await ref
           .read(wardrobeRepositoryProvider)
-          .upsertClothing(
+          .updateClothingDetails(
             ClothingDraft(
               id: item.id,
               createdAt: item.createdAt,
@@ -1844,7 +1196,6 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
               description: classification.description,
               userNotes: _normalizedNote(_noteController.text),
               imagePathOriginal: item.imagePathOriginal,
-              imagePathCutout: item.imagePathCutout,
               thumbnailPath: item.thumbnailPath,
               primaryColors: classification.colors,
               secondaryColors: ref
@@ -1863,20 +1214,17 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
                   : [classification.material!],
               formality: classification.formality,
               fit: item.fit,
+              fitPhotoPath: item.fitPhotoPath,
+              fitObservation: classification.fitObservation,
               pattern: item.pattern,
               classificationStatus: 'classified',
-              backgroundRemovalStatus: item.backgroundRemovalStatus,
-              backgroundRemovalError: item.backgroundRemovalError,
-              backgroundRemovalAttempts: item.backgroundRemovalAttempts,
-              availability: item.availability,
-              archivedAt: item.archivedAt,
             ),
           );
-      ref.invalidate(clothingItemsProvider);
       if (mounted) {
+        ref.invalidate(clothingItemsProvider);
         setState(() {
           _loadedNotes = false;
-          _itemFuture = _loadItem();
+          _itemStream = _loadItem();
         });
         ScaffoldMessenger.of(
           context,
@@ -1917,6 +1265,7 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
       return;
     }
 
+    final imageStore = ref.read(wardrobeImageStoreProvider);
     try {
       await ref.read(wardrobeRepositoryProvider).deleteClothing(item.id);
     } catch (error) {
@@ -1928,8 +1277,8 @@ class _ClothingDetailScreenState extends ConsumerState<ClothingDetailScreen> {
       return;
     }
 
-    final imageStore = ref.read(wardrobeImageStoreProvider);
     for (final path in {
+      item.fitPhotoPath,
       item.imagePathOriginal,
       item.imagePathCutout,
       item.thumbnailPath,
@@ -1970,6 +1319,10 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
   final _fit = TextEditingController();
   final _pattern = TextEditingController();
   ClothingItem? _item;
+  String? _fitPath;
+  String? _observation;
+  bool _analyzing = false;
+  bool _attempted = false;
   String _category = 'top';
   double _formality = 3;
   double _warmth = 3;
@@ -2012,14 +1365,45 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
     }
     return AppShell(
       title: 'Edit clothing',
+      actions: [
+        TextButton(
+          onPressed: _saving || _analyzing ? null : _save,
+          child: const Text('Save'),
+        ),
+      ],
       child: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            _FitPhoto(
+              path: _fitPath,
+              onChanged: _saving || _analyzing
+                  ? null
+                  : (path) {
+                      setState(() {
+                        _fitPath = path;
+                        _observation = null;
+                        _attempted = false;
+                      });
+                    },
+            ),
+            if (_fitPath != null) ...[
+              if (_attempted || _observation != null) _FitResult(_observation),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _analyzing || _saving ? null : _analyzeFit,
+                icon: const Icon(Icons.auto_awesome_outlined),
+                label: Text(_analyzing ? 'Analyzing…' : 'Analyze fit'),
+              ),
+            ],
+            const SizedBox(height: 12),
+            _field(_fit, 'My fit notes', maxLines: 2),
+            const SizedBox(height: 20),
             _requiredField(_name, 'Name'),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _category,
               decoration: const InputDecoration(
                 labelText: 'Category',
@@ -2055,8 +1439,7 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
             const SizedBox(height: 12),
             _field(_materials, 'Materials, comma separated'),
             const SizedBox(height: 12),
-            _field(_fit, 'Fit'),
-            const SizedBox(height: 12),
+
             _field(_pattern, 'Pattern'),
             const SizedBox(height: 12),
             Text('Formality: ${_formality.round()} of 5'),
@@ -2077,7 +1460,7 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: _saving ? null : _save,
+              onPressed: _saving || _analyzing ? null : _save,
               icon: _saving
                   ? const SizedBox.square(
                       dimension: 18,
@@ -2140,10 +1523,38 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
       _occasions.text = list(item.occasionTags);
       _materials.text = list(item.materials);
       _fit.text = item.fit ?? '';
+      _fitPath = item.fitPhotoPath;
+      _observation = item.fitObservation;
       _pattern.text = item.pattern ?? '';
       _formality = (item.formality ?? 3).clamp(1, 5).toDouble();
       _warmth = (item.warmthLevel ?? 3).clamp(1, 5).toDouble();
     });
+  }
+
+  Future<void> _analyzeFit() async {
+    setState(() => _analyzing = true);
+    try {
+      final result = await ref
+          .read(clothingClassificationWorkflowProvider)
+          .classifyImage(
+            File(_item!.imagePathOriginal),
+            fitPhoto: File(_fitPath!),
+            note: _notes.text,
+          );
+      if (!mounted) return;
+      setState(() {
+        _observation = result.fitObservation;
+        _attempted = true;
+      });
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not analyze fit. $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _analyzing = false);
+    }
   }
 
   Future<void> _save() async {
@@ -2151,42 +1562,43 @@ class _EditClothingScreenState extends ConsumerState<EditClothingScreen> {
     setState(() => _saving = true);
     final item = _item!;
     try {
+      final repository = ref.read(wardrobeRepositoryProvider);
       await ref
-          .read(wardrobeRepositoryProvider)
-          .upsertClothing(
-            ClothingDraft(
-              id: item.id,
-              createdAt: item.createdAt,
-              updatedAt: DateTime.now(),
-              name: _name.text.trim(),
-              category: _category,
-              subCategory: _normalizedNote(_subCategory.text),
-              description: _normalizedNote(_description.text),
-              userNotes: _normalizedNote(_notes.text),
-              primaryColors: _parseCsv(_colors.text),
-              secondaryColors: _parseCsv(_secondaryColors.text),
-              styleTags: _parseCsv(_styles.text),
-              seasonTags: _parseCsv(_seasons.text),
-              occasionTags: _parseCsv(_occasions.text),
-              materials: _parseCsv(_materials.text),
-              fit: _normalizedNote(_fit.text),
-              pattern: _normalizedNote(_pattern.text),
-              warmthLevel: _warmth.round(),
-              formality: _formality.round(),
-              imagePathOriginal: item.imagePathOriginal,
-              imagePathCutout: item.imagePathCutout,
-              thumbnailPath: item.thumbnailPath,
-              classificationStatus: item.classificationStatus,
-              classificationError: item.classificationError,
-              backgroundRemovalStatus: item.backgroundRemovalStatus,
-              backgroundRemovalError: item.backgroundRemovalError,
-              backgroundRemovalAttempts: item.backgroundRemovalAttempts,
-              availability: item.availability,
-              archivedAt: item.archivedAt,
+          .read(wardrobeImageStoreProvider)
+          .saveWithFitPhoto(
+            previous: item.fitPhotoPath,
+            selected: _fitPath,
+            save: (path) => repository.updateClothingDetails(
+              ClothingDraft(
+                fitPhotoPath: path,
+                fitObservation: _observation,
+                id: item.id,
+                createdAt: item.createdAt,
+                updatedAt: DateTime.now(),
+                name: _name.text.trim(),
+                category: _category,
+                subCategory: _normalizedNote(_subCategory.text),
+                description: _normalizedNote(_description.text),
+                userNotes: _normalizedNote(_notes.text),
+                primaryColors: _parseCsv(_colors.text),
+                secondaryColors: _parseCsv(_secondaryColors.text),
+                styleTags: _parseCsv(_styles.text),
+                seasonTags: _parseCsv(_seasons.text),
+                occasionTags: _parseCsv(_occasions.text),
+                materials: _parseCsv(_materials.text),
+                fit: _normalizedNote(_fit.text),
+                pattern: _normalizedNote(_pattern.text),
+                warmthLevel: _warmth.round(),
+                formality: _formality.round(),
+                imagePathOriginal: item.imagePathOriginal,
+                thumbnailPath: item.thumbnailPath,
+                classificationStatus: item.classificationStatus,
+                classificationError: item.classificationError,
+              ),
             ),
           );
-      ref.invalidate(clothingItemsProvider);
       if (mounted) {
+        ref.invalidate(clothingItemsProvider);
         if (context.canPop()) {
           context.pop(true);
         } else {
@@ -2225,6 +1637,7 @@ class _ClassificationPreview extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(classification.category),
+            for (final warning in classification.warnings) Text(warning),
             if (classification.description.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(classification.description),
@@ -2248,30 +1661,30 @@ class _ClassificationPreview extends StatelessWidget {
   }
 }
 
-class _ItemMetadata extends StatelessWidget {
+class _ItemMetadata extends ConsumerWidget {
   const _ItemMetadata({required this.item});
-
   final ClothingItem item;
 
   @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(item.name, style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 4),
-            Text(item.category),
-            if (item.description != null && item.description!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(item.description!),
-            ],
-          ],
-        ),
-      ),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final decode = ref.watch(wardrobeRepositoryProvider).decodeListField;
+    final tags = [
+      item.subCategory ?? item.category,
+      ...decode(item.primaryColors),
+      ...decode(item.materials),
+      ...decode(item.seasonTags),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(item.name, style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 4),
+        Text(tags.join(' · '), style: Theme.of(context).textTheme.bodySmall),
+        if ((item.description ?? '').isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(item.description!),
+        ],
+      ],
     );
   }
 }
@@ -2309,7 +1722,7 @@ Future<bool> _confirm(
   return await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text(title),
+          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
           content: Text(body),
           actions: [
             TextButton(
@@ -2331,13 +1744,13 @@ Future<String?> _passphraseDialog(
   required String title,
   required String action,
 }) async {
-  final controller = TextEditingController();
+  var passphrase = "";
   final value = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(title),
       content: TextField(
-        controller: controller,
+        onChanged: (value) => passphrase = value,
         obscureText: true,
         autofocus: true,
         decoration: const InputDecoration(
@@ -2351,13 +1764,12 @@ Future<String?> _passphraseDialog(
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, controller.text),
+          onPressed: () => Navigator.pop(context, passphrase),
           child: Text(action),
         ),
       ],
     ),
   );
-  controller.dispose();
   return value;
 }
 
@@ -2376,6 +1788,7 @@ Future<List<String>?> _feedbackReasons(BuildContext context) async {
               'wrong style',
               'wrong weather',
               'color mismatch',
+              'poor fit',
               'too formal',
               'too casual',
               'repeats too much',
@@ -2424,7 +1837,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   List<OutfitSuggestion> _suggestions = const [];
   Map<OutfitSuggestion, List<ClothingItem>> _suggestionItems = const {};
   int _selectedSuggestionIndex = 0;
-  int _quarterTurns = 0;
   bool _loading = false;
   bool _hasGenerated = false;
 
@@ -2437,16 +1849,16 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 5,
+      length: 4,
       child: AppShell(
         title: 'Outfits',
         child: Column(
           children: [
             const TabBar(
               isScrollable: true,
+              tabAlignment: TabAlignment.start,
               tabs: [
-                Tab(text: 'Turntable'),
-                Tab(text: 'Saved'),
+                Tab(text: 'Create'),
                 Tab(text: 'Planner'),
                 Tab(text: 'Packing'),
                 Tab(text: 'Insights'),
@@ -2456,7 +1868,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
               child: TabBarView(
                 children: [
                   _generateView(),
-                  const SavedOutfitsView(),
                   const OutfitPlannerView(),
                   const PackingListsView(),
                   const WardrobeInsightsView(),
@@ -2471,93 +1882,75 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
 
   Widget _generateView() {
     final suggestion = _selectedSuggestion;
-    return ColoredBox(
+    return Material(
       color: Theme.of(context).scaffoldBackgroundColor,
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
         children: [
-          _TurntableHeader(brief: _briefLabel, onEditBrief: _showBriefEditor),
-          const SizedBox(height: 14),
-          if (_loading) ...[
-            LinearProgressIndicator(
-              color: Theme.of(context).colorScheme.primary,
-              backgroundColor: Theme.of(
-                context,
-              ).colorScheme.surfaceContainerHighest,
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Outfit preferences'),
+            subtitle: Text(
+              _briefLabel,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 10),
-          ],
+            trailing: const Icon(Icons.tune),
+            onTap: _loading ? null : _showBriefEditor,
+          ),
+          const SizedBox(height: 12),
           if (suggestion == null)
-            PaperTurntableBoard(
-              items: const [],
-              pinnedItemIds: _pinnedItemIds,
-              quarterTurns: _quarterTurns,
-              loading: _loading,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: _EmptyState(
+                icon: Icons.style_outlined,
+                title: _loading
+                    ? 'Putting a look together'
+                    : 'What are you dressing for?',
+                body: _loading
+                    ? 'Checking your wardrobe and fit notes.'
+                    : 'Choose an occasion above or let AI pair pieces from your wardrobe.',
+              ),
             )
           else
-            PaperTurntableBoard(
+            OutfitGrid(
               items: _suggestionItems[suggestion] ?? const [],
               pinnedItemIds: _pinnedItemIds,
-              quarterTurns: _quarterTurns,
-              loading: _loading,
-              title: suggestion.title,
-              onTogglePin: _togglePin,
+              onTogglePin: _loading ? null : _togglePin,
             ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: _turntableAcid,
-                    foregroundColor: _turntableInk,
-                    disabledBackgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.surfaceContainerHighest,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(Radius.circular(4)),
-                      side: BorderSide(color: _turntableInk, width: 1.5),
+          FilledButton.icon(
+            onPressed: _loading ? null : _generate,
+            icon: _loading
+                ? SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      strokeWidth: 2,
                     ),
-                  ),
-                  onPressed: _loading ? null : _generate,
-                  icon: _loading
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.rotate_right),
-                  label: Text(
-                    _hasGenerated ? 'Turn another quarter' : 'Outfit brief',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: .4,
-                    ),
-                  ),
-                ),
-              ),
-              if (_pinnedItemIds.isNotEmpty) ...[
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  tooltip: 'Clear all pins',
-                  onPressed: () => setState(_pinnedItemIds.clear),
-                  icon: const Icon(Icons.push_pin_outlined),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            _pinnedItemIds.isEmpty
-                ? 'Tap a garment to pin it before the next turn.'
-                : '${_pinnedItemIds.length} ${_pinnedItemIds.length == 1 ? 'piece' : 'pieces'} pinned for the next turn.',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: .72),
+                  )
+                : const Icon(Icons.auto_awesome_outlined, size: 19),
+            label: Text(
+              _hasGenerated ? 'Suggest another outfit' : 'Suggest an outfit',
             ),
           ),
+          if (suggestion != null) ...[
+            const SizedBox(height: 10),
+            if (_pinnedItemIds.isEmpty)
+              Text(
+                'Tap a piece to keep it in the next outfit.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodySmall,
+              )
+            else
+              TextButton.icon(
+                icon: const Icon(Icons.push_pin_outlined, size: 17),
+                onPressed: _loading
+                    ? null
+                    : () => setState(_pinnedItemIds.clear),
+                label: Text('Clear pins (${_pinnedItemIds.length})'),
+              ),
+          ],
           if (_suggestions.length > 1) ...[
             const SizedBox(height: 16),
             SingleChildScrollView(
@@ -2582,7 +1975,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
           if (_hasGenerated && _suggestions.isEmpty) ...[
             const SizedBox(height: 20),
             const Text(
-              'No look matched this brief and the clothing currently available.',
+              'No matching outfits. Check your preferences or add more available pieces.',
               textAlign: TextAlign.center,
             ),
           ],
@@ -2672,12 +2065,12 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Set the brief',
+                          'Outfit preferences',
                           style: Theme.of(context).textTheme.headlineSmall,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Close brief',
+                        tooltip: 'Close preferences',
                         onPressed: () => Navigator.pop(context),
                         icon: const Icon(Icons.close),
                       ),
@@ -2685,7 +2078,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Pick as much or as little as you want.',
+                    'Choose what matters for this outfit.',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 18),
@@ -2760,7 +2153,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
                     width: double.infinity,
                     child: FilledButton(
                       onPressed: () => Navigator.pop(context),
-                      child: const Text('Use this brief'),
+                      child: const Text('Done'),
                     ),
                   ),
                 ],
@@ -2785,6 +2178,7 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
         note: _noteController.text.trim(),
         pinnedItemIds: _pinnedItemIds.toList(),
       );
+      if (!mounted) return;
       final repository = ref.read(wardrobeRepositoryProvider);
       final itemLists = await Future.wait(
         suggestions.map(
@@ -2796,7 +2190,6 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
           _suggestions = suggestions;
           _suggestionItems = Map.fromIterables(suggestions, itemLists);
           _selectedSuggestionIndex = 0;
-          _quarterTurns++;
           _hasGenerated = true;
         });
       }
@@ -2814,499 +2207,66 @@ class _OutfitBuilderScreenState extends ConsumerState<OutfitBuilderScreen> {
   }
 }
 
-class _TurntableHeader extends StatelessWidget {
-  const _TurntableHeader({required this.brief, required this.onEditBrief});
-
-  final String brief;
-  final VoidCallback onEditBrief;
-
-  @override
-  Widget build(BuildContext context) {
-    final outline = Theme.of(context).colorScheme.outline;
-    final ink = Theme.of(context).colorScheme.onSurface;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border(
-          top: BorderSide(color: outline),
-          bottom: BorderSide(color: outline),
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Outfit brief',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: ink,
-                      fontFamily: 'Roboto',
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    brief,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: ink,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton.icon(
-              onPressed: onEditBrief,
-              icon: const Icon(Icons.tune, size: 18),
-              label: const Text('Edit brief'),
-              style: TextButton.styleFrom(foregroundColor: ink),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class PaperTurntableBoard extends StatelessWidget {
-  const PaperTurntableBoard({
+class OutfitGrid extends StatelessWidget {
+  const OutfitGrid({
     required this.items,
     required this.pinnedItemIds,
     this.onTogglePin,
     this.imageBuilder,
-    this.quarterTurns = 0,
-    this.loading = false,
-    this.title,
     super.key,
   });
 
   final List<ClothingItem> items;
   final Set<String> pinnedItemIds;
   final ValueChanged<String>? onTogglePin;
-  final Widget Function(String imagePath)? imageBuilder;
-  final int quarterTurns;
-  final bool loading;
-  final String? title;
+  final OutfitImageBuilder? imageBuilder;
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    if (items.isNotEmpty && textScale > 1.3) {
-      return _linearBoard(context);
-    }
-    return Semantics(
-      container: true,
-      label: 'Outfit board',
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          border: Border.all(color: Theme.of(context).colorScheme.outline),
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Column(
-          children: [
-            AspectRatio(
-              aspectRatio: .94,
-              child: LayoutBuilder(
-                builder: (context, constraints) => _dial(
-                  context,
-                  Size(constraints.maxWidth, constraints.maxHeight),
-                ),
-              ),
-            ),
-          ],
-        ),
+    final colors = Theme.of(context).colorScheme;
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: items.length > 4 ? 3 : 2,
+        crossAxisSpacing: 3,
+        mainAxisSpacing: 3,
       ),
-    );
-  }
-
-  Widget _dial(BuildContext context, Size size) {
-    final shownItems = items.take(6).toList(growable: false);
-    final count = shownItems.isEmpty ? 4 : shownItems.length;
-    final cardWidth = (size.width * (count > 4 ? .22 : .25)).clamp(70, 92);
-    final cardHeight = cardWidth * 1.22;
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * .34;
-    final turnAngle = quarterTurns * math.pi / 2;
-    const placeholders = [
-      ('Layer', Icons.checkroom_outlined),
-      ('Top', Icons.dry_cleaning_outlined),
-      ('Bottom', Icons.view_agenda_outlined),
-      ('Shoes', Icons.ice_skating_outlined),
-    ];
-
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: AnimatedRotation(
-            turns: quarterTurns * .25,
-            duration: const Duration(milliseconds: 650),
-            curve: Curves.easeOutBack,
-            child: CustomPaint(
-              painter: _PaperTurntableDialPainter(
-                Theme.of(context).colorScheme.outline,
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          left: center.dx - 49,
-          top: center.dy - 49,
-          width: 98,
-          height: 98,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: Theme.of(context).colorScheme.outline),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33231B15), offset: Offset(3, 4)),
-              ],
-            ),
-            child: Center(
-              child: Icon(
-                Icons.checkroom_outlined,
-                color: Theme.of(context).colorScheme.onSurface,
-                size: 30,
-              ),
-            ),
-          ),
-        ),
-        for (var index = 0; index < count; index++)
-          _positionedCard(
-            context,
-            index: index,
-            count: count,
-            center: center,
-            radius: radius,
-            turnAngle: turnAngle,
-            cardWidth: cardWidth.toDouble(),
-            cardHeight: cardHeight.toDouble(),
-            item: shownItems.isEmpty ? null : shownItems[index],
-            placeholder: placeholders[index % placeholders.length],
-          ),
-        if (loading)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(
-                color: Theme.of(
-                  context,
-                ).colorScheme.surfaceContainerHighest.withValues(alpha: .34),
-                child: Center(
-                  child: CircularProgressIndicator(
-                    color: Theme.of(context).colorScheme.onSurface,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        if (title != null && title!.isNotEmpty)
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 4,
-            child: Text(
-              title!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontFamily: 'Roboto',
-                fontSize: 13,
-                fontStyle: FontStyle.italic,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _positionedCard(
-    BuildContext context, {
-    required int index,
-    required int count,
-    required Offset center,
-    required double radius,
-    required double turnAngle,
-    required double cardWidth,
-    required double cardHeight,
-    required ClothingItem? item,
-    required (String, IconData) placeholder,
-  }) {
-    final angle = -math.pi / 2 + (2 * math.pi * index / count) + turnAngle;
-    final rawLeft = center.dx + math.cos(angle) * radius - cardWidth / 2;
-    final rawTop = center.dy + math.sin(angle) * radius * .78 - cardHeight / 2;
-    final left = rawLeft.clamp(4, center.dx * 2 - cardWidth - 4);
-    final top = rawTop.clamp(4, center.dy * 2 - cardHeight - 24);
-
-    return AnimatedPositioned(
-      key: ValueKey(item?.id ?? 'placeholder-$index'),
-      duration: const Duration(milliseconds: 650),
-      curve: Curves.easeOutBack,
-      left: left.toDouble(),
-      top: top.toDouble(),
-      width: cardWidth,
-      height: cardHeight,
-      child: Transform.rotate(
-        angle: 0,
-        child: item == null
-            ? _TurntablePlaceholderCard(
-                label: placeholder.$1,
-                icon: placeholder.$2,
-              )
-            : _TurntableGarmentCard(
-                item: item,
-                pinned: pinnedItemIds.contains(item.id),
-                onTogglePin: onTogglePin,
-                imageBuilder: imageBuilder,
-              ),
-      ),
-    );
-  }
-
-  Widget _linearBoard(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        border: Border.all(color: Theme.of(context).colorScheme.outline),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title ?? 'Turntable outfit',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            for (final item in items)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(item.name),
-                subtitle: Text(item.category),
-                trailing: IconButton(
-                  tooltip: pinnedItemIds.contains(item.id)
-                      ? 'Unpin ${item.name}'
-                      : 'Pin ${item.name}',
-                  onPressed: onTogglePin == null
-                      ? null
-                      : () => onTogglePin!(item.id),
-                  icon: Icon(
-                    pinnedItemIds.contains(item.id)
-                        ? Icons.push_pin
-                        : Icons.push_pin_outlined,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PaperTurntableDialPainter extends CustomPainter {
-  const _PaperTurntableDialPainter(this.ink);
-  final Color ink;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * .43;
-    final paint = Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
-    canvas.drawCircle(center, radius, paint);
-    paint
-      ..strokeWidth = 1
-      ..color = ink.withValues(alpha: .55);
-    canvas.drawCircle(center, radius * .7, paint);
-    paint.color = ink.withValues(alpha: .28);
-    canvas.drawCircle(center, radius * .39, paint);
-    for (var index = 0; index < 16; index++) {
-      final angle = index * math.pi / 8;
-      final outer = center + Offset(math.cos(angle), math.sin(angle)) * radius;
-      final inner =
-          center + Offset(math.cos(angle), math.sin(angle)) * (radius - 7);
-      canvas.drawLine(inner, outer, paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PaperTurntableDialPainter oldDelegate) =>
-      oldDelegate.ink != ink;
-}
-
-class _TurntablePlaceholderCard extends StatelessWidget {
-  const _TurntablePlaceholderCard({required this.label, required this.icon});
-
-  final String label;
-  final IconData icon;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        border: Border.all(color: Theme.of(context).colorScheme.onSurface),
-        boxShadow: const [
-          BoxShadow(color: Color(0x33231B15), offset: Offset(4, 5)),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(7),
-        child: Column(
-          children: [
-            Expanded(
-              child: Center(
-                child: Icon(
-                  icon,
-                  size: 31,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: .38),
-                ),
-              ),
-            ),
-            Text(
-              label,
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurface,
-                fontSize: 8,
-                fontWeight: FontWeight.w600,
-                letterSpacing: .8,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _TurntableGarmentCard extends StatelessWidget {
-  const _TurntableGarmentCard({
-    required this.item,
-    required this.pinned,
-    required this.onTogglePin,
-    this.imageBuilder,
-  });
-
-  final ClothingItem item;
-  final bool pinned;
-  final ValueChanged<String>? onTogglePin;
-  final Widget Function(String imagePath)? imageBuilder;
-
-  @override
-  Widget build(BuildContext context) {
-    final imagePath =
-        item.imagePathCutout ?? item.thumbnailPath ?? item.imagePathOriginal;
-    final action = pinned ? 'Unpin ${item.name}' : 'Pin ${item.name}';
-    return Semantics(
-      button: onTogglePin != null,
-      label: action,
-      child: Tooltip(
-        message: action,
-        child: Material(
-          color: Theme.of(context).colorScheme.surface,
-          shape: RoundedRectangleBorder(
-            side: BorderSide(color: Theme.of(context).colorScheme.onSurface),
-          ),
-          elevation: 5,
-          shadowColor: const Color(0x66231B15),
+      itemCount: items.length,
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final pinned = pinnedItemIds.contains(item.id);
+        return Tooltip(
+          message: '${pinned ? 'Unpin' : 'Pin'} ${item.name}',
           child: InkWell(
             onTap: onTogglePin == null ? null : () => onTogglePin!(item.id),
             child: Stack(
-              clipBehavior: Clip.none,
+              fit: StackFit.expand,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 10, 6, 5),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: SizedBox.expand(
-                          child:
-                              imageBuilder?.call(imagePath) ??
-                              Image.file(
-                                File(imagePath),
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  Icons.checkroom_outlined,
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.onSurface,
-                                ),
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        item.name.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onSurface,
-                          fontSize: 7,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .35,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                imageBuilder?.call(
+                      item.imagePathCutout ??
+                          item.thumbnailPath ??
+                          item.imagePathOriginal,
+                    ) ??
+                    _GarmentPhoto(item: item),
                 Positioned(
-                  left: 0,
-                  right: 0,
-                  top: -7,
-                  child: Center(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: pinned
-                            ? _turntableAcid
-                            : Theme.of(
-                                context,
-                              ).colorScheme.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
-                      child: SizedBox.square(
-                        dimension: 15,
-                        child: Icon(
-                          pinned ? Icons.push_pin : Icons.add,
-                          size: 9,
-                          color: pinned
-                              ? _turntableInk
-                              : Theme.of(context).colorScheme.onSurface,
-                        ),
-                      ),
+                  top: 6,
+                  right: 6,
+                  child: CircleAvatar(
+                    radius: 15,
+                    backgroundColor: pinned ? colors.onSurface : colors.surface,
+                    child: Icon(
+                      pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                      size: 17,
+                      color: pinned ? colors.surface : colors.onSurface,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -3539,7 +2499,7 @@ class _SavedOutfitCard extends ConsumerWidget {
               runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () => context.go('/outfit/${outfit.id}'),
+                  onPressed: () => context.push('/outfit/${outfit.id}'),
                   icon: const Icon(Icons.open_in_new_outlined),
                   label: const Text('Open'),
                 ),
@@ -3860,6 +2820,7 @@ class _PlanDialogState extends State<_PlanDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _outfitId,
               decoration: const InputDecoration(labelText: 'Outfit'),
               items: [
@@ -4099,6 +3060,7 @@ class _PackingDialogState extends State<_PackingDialog> {
               onTap: _pickDates,
             ),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _climate,
               decoration: const InputDecoration(labelText: 'Climate'),
               items: const [
@@ -4279,22 +3241,13 @@ class _MetricCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              '$value',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurface,
-              ),
-            ),
-            Text(
-              label,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface),
-            ),
+            Text('$value', style: Theme.of(context).textTheme.headlineSmall),
+            Text(label),
           ],
         ),
       ),
@@ -4364,11 +3317,8 @@ class OutfitBoard extends StatelessWidget {
             aspectRatio: 0.8,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                color: Theme.of(context).colorScheme.surfaceContainer,
                 borderRadius: BorderRadius.circular(4),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outline,
-                ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(3),
@@ -4396,9 +3346,11 @@ class SettingsScreen extends ConsumerStatefulWidget {
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
+enum _BackupAction { export, importClothing, restore }
+
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  bool _backupBusy = false;
   late Future<int> _storage;
-  bool _signingIn = false;
 
   @override
   void initState() {
@@ -4408,14 +3360,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = ref.watch(codexTokensProvider);
     final themeMode = ref.watch(themeModeControllerProvider);
     return AppShell(
       title: 'Settings',
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const _PaperSectionLabel(title: 'Appearance'),
+          Text('Appearance', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Card(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -4485,94 +3436,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 28),
-          const _PaperSectionLabel(title: 'Account'),
+          const _ChatGptAccountSection(),
+          const SizedBox(height: 28),
+          Text('Your data', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
           Card(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: tokens.when(
-              data: (value) => ListTile(
-                leading: Icon(
-                  value == null
-                      ? Icons.lock_outline
-                      : Icons.verified_user_outlined,
-                ),
-                title: Text(value == null ? 'Not signed in' : 'Signed in'),
-                subtitle: Text(
-                  value?.chatgptAccountId ??
-                      'Sign in to classify clothing and turn new outfits.',
-                ),
-              ),
-              error: (error, stackTrace) => Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Token read failed: $error'),
-              ),
-              loading: () => const Padding(
-                padding: EdgeInsets.all(16),
-                child: LinearProgressIndicator(),
+            child: FutureBuilder<int>(
+              future: _storage,
+              builder: (context, snapshot) => ListTile(
+                leading: const Icon(Icons.storage_outlined),
+                title: const Text('Photo storage'),
+                trailing: Text(_formatBytes(snapshot.data ?? 0)),
               ),
             ),
           ),
           const SizedBox(height: 12),
+          if (_backupBusy) ...[
+            const LinearProgressIndicator(),
+            const SizedBox(height: 12),
+          ],
           FilledButton.icon(
-            onPressed: _signingIn ? null : _signIn,
-            icon: _signingIn
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.login_outlined),
-            label: const Text('Sign in with OpenAI'),
+            onPressed: _backupBusy
+                ? null
+                : () => _backup(_BackupAction.importClothing),
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Import clothing'),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () async {
-              try {
-                await ref.read(codexAuthServiceProvider).signOut();
-                ref.invalidate(codexTokensProvider);
-              } catch (error) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('Sign-out failed: $error')),
-                  );
-                }
-              }
-            },
-            icon: const Icon(Icons.logout_outlined),
-            label: const Text('Sign out'),
+          const SizedBox(height: 6),
+          Text(
+            'Add new items and fill in missing cutouts. Keep your edits and outfits.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
-          const SizedBox(height: 28),
-          const _PaperSectionLabel(title: 'Your data'),
-          const SizedBox(height: 8),
-          Card(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: FutureBuilder<int>(
-              future: _storage,
-              builder: (context, snapshot) => ListTileTheme(
-                data: ListTileThemeData(
-                  iconColor: Theme.of(context).colorScheme.onSurface,
-                  textColor: Theme.of(context).colorScheme.onSurface,
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.storage_outlined),
-                  title: const Text('Wardrobe image storage'),
-                  trailing: Text(
-                    _formatBytes(snapshot.data ?? 0),
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(height: 16),
           FilledButton.tonalIcon(
-            onPressed: () => _backup(export: true),
+            onPressed: _backupBusy ? null : () => _backup(_BackupAction.export),
             icon: const Icon(Icons.file_upload_outlined),
             label: const Text('Export encrypted backup'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: () => _backup(export: false),
+            onPressed: _backupBusy
+                ? null
+                : () => _backup(_BackupAction.restore),
             icon: const Icon(Icons.file_download_outlined),
             label: const Text('Restore encrypted backup'),
           ),
@@ -4585,7 +3490,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 width: 1.3,
               ),
             ),
-            onPressed: _deleteAll,
+            onPressed: _backupBusy ? null : _deleteAll,
             icon: const Icon(Icons.delete_forever_outlined),
             label: const Text('Delete all local data'),
           ),
@@ -4594,80 +3499,70 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     );
   }
 
-  Future<void> _signIn() async {
-    setState(() => _signingIn = true);
+  Future<void> _backup(_BackupAction action) async {
+    if (action == _BackupAction.restore) {
+      final confirmed = await _confirm(
+        context,
+        title: 'Replace wardrobe?',
+        body:
+            'Restoring replaces all clothing, outfits, history and settings on this device. Choose Import clothing to add items and keep your data.',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    final (title, button) = switch (action) {
+      _BackupAction.importClothing => ('Import clothing', 'Import'),
+      _BackupAction.export => ('Export backup', 'Export'),
+      _BackupAction.restore => ('Restore backup', 'Restore'),
+    };
+    final passphrase = await _passphraseDialog(
+      context,
+      title: title,
+      action: button,
+    );
+    if (passphrase == null || !mounted) return;
+    setState(() => _backupBusy = true);
     try {
-      String? result;
-      do {
-        final session = await ref
-            .read(codexAuthServiceProvider)
-            .startDeviceSignIn();
-        if (!mounted) {
-          session.cancel();
-          return;
-        }
-        result = await showDialog<String>(
-          context: context,
-          barrierDismissible: false,
-          builder: (context) => _DeviceCodeDialog(session: session),
-        );
-        session.cancel();
-      } while (mounted && result == 'restart');
-      if (result == 'complete') {
-        ref.invalidate(codexTokensProvider);
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Signed in with OpenAI.')),
-          );
-        }
-      }
+      final service = ref.read(wardrobeBackupServiceProvider);
+      final summary = action == _BackupAction.export
+          ? await service.exportBackup(passphrase)
+          : await service.importBackup(
+              passphrase,
+              clothingOnly: action == _BackupAction.importClothing,
+            );
+      if (!mounted || summary == null) return;
+      if (action != _BackupAction.export) _refreshAll();
+      final count = summary.clothingCount;
+      final updated = summary.updatedCutouts;
+      final imported = [
+        if (count > 0) 'Added $count ${count == 1 ? "item" : "items"}.',
+        if (updated > 0)
+          'Filled in $updated missing ${updated == 1 ? "cutout" : "cutouts"}.',
+      ];
+      final message = switch (action) {
+        _BackupAction.importClothing =>
+          imported.isEmpty
+              ? 'No new items or cutouts to import.'
+              : imported.join(' '),
+        _BackupAction.export =>
+          'Backup saved with $count items and ${summary.outfitCount} outfits.',
+        _BackupAction.restore =>
+          'Restored $count items and ${summary.outfitCount} outfits.',
+      };
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(authErrorMessage(error)),
-            action: SnackBarAction(label: 'Retry', onPressed: _signIn),
+            content: Text(
+              '$title failed. Check the file and passphrase. $error',
+            ),
           ),
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _signingIn = false);
-      }
-    }
-  }
-
-  Future<void> _backup({required bool export}) async {
-    final passphrase = await _passphraseDialog(
-      context,
-      title: export ? 'Export backup' : 'Restore backup',
-      action: export ? 'Export' : 'Restore',
-    );
-    if (passphrase == null) return;
-    try {
-      final service = ref.read(wardrobeBackupServiceProvider);
-      final summary = export
-          ? await service.exportBackup(passphrase)
-          : await service.importBackup(passphrase);
-      if (!mounted || summary == null) return;
-      if (!export) _refreshAll();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            export
-                ? 'Backup saved with ${summary.clothingCount} items and ${summary.outfitCount} outfits.'
-                : 'Backup restored with ${summary.clothingCount} items and ${summary.outfitCount} outfits.',
-          ),
-        ),
-      );
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${export ? 'Backup' : 'Restore'} failed: $error'),
-          ),
-        );
-      }
+      if (mounted) setState(() => _backupBusy = false);
     }
   }
 
@@ -4699,164 +3594,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       setState(() {
         _storage = ref.read(wardrobeImageStoreProvider).storageUsageBytes();
       });
-    }
-  }
-}
-
-class _PaperSectionLabel extends StatelessWidget {
-  const _PaperSectionLabel({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 8),
-      child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-    );
-  }
-}
-
-class _DeviceCodeDialog extends StatefulWidget {
-  const _DeviceCodeDialog({required this.session});
-
-  final CodexDeviceAuthSession session;
-
-  @override
-  State<_DeviceCodeDialog> createState() => _DeviceCodeDialogState();
-}
-
-class _DeviceCodeDialogState extends State<_DeviceCodeDialog> {
-  String? _error;
-  String? _browserError;
-  bool _openingBrowser = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _waitForSignIn();
-  }
-
-  @override
-  void dispose() {
-    widget.session.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: const Text('Sign in with a device code'),
-        scrollable: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Copy this one-time code, open OpenAI, and enter the code after signing in.',
-            ),
-            const SizedBox(height: 16),
-            SelectableText(
-              widget.session.userCode,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                letterSpacing: 2,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (_error == null)
-              StreamBuilder<String>(
-                stream: widget.session.statusChanges,
-                initialData: widget.session.status,
-                builder: (context, snapshot) => Row(
-                  children: [
-                    const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(snapshot.data ?? widget.session.status),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            if (_browserError != null) ...[
-              const SizedBox(height: 8),
-              Text(_browserError!),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              widget.session.cancel();
-              Navigator.pop(context, 'cancel');
-            },
-            child: const Text('Cancel'),
-          ),
-          if (_error != null)
-            FilledButton(
-              onPressed: () => Navigator.pop(context, 'restart'),
-              child: const Text('New code'),
-            )
-          else
-            FilledButton.icon(
-              onPressed: _openingBrowser ? null : _copyAndOpen,
-              icon: _openingBrowser
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.open_in_browser_outlined),
-              label: const Text('Copy code and open'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _copyAndOpen() async {
-    setState(() {
-      _openingBrowser = true;
-      _browserError = null;
-    });
-    try {
-      await Clipboard.setData(ClipboardData(text: widget.session.userCode));
-      await widget.session.openBrowser();
-    } catch (error) {
-      if (mounted) {
-        setState(
-          () => _browserError =
-              'Open auth.openai.com/codex/device in your browser and enter this code.',
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _openingBrowser = false);
-      }
-    }
-  }
-
-  Future<void> _waitForSignIn() async {
-    try {
-      await widget.session.complete();
-      if (mounted) {
-        Navigator.pop(context, 'complete');
-      }
-    } on CodexDeviceAuthCancelled {
-      // The cancel button closes the dialog.
-    } catch (error) {
-      if (mounted) {
-        setState(() => _error = authErrorMessage(error));
-      }
     }
   }
 }

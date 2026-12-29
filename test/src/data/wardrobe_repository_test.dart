@@ -200,4 +200,37 @@ void main() {
       expect(insights.neverWorn, isEmpty);
     },
   );
+
+  test(
+    'editing fit preserves completed cutouts and clears removed observations',
+    () async {
+      ClothingDraft draft(bool photo) => ClothingDraft(
+        id: 'shirt',
+        name: 'Oxford',
+        category: 'top',
+        imagePathOriginal: '/item.jpg',
+        fit: 'loose cuffs',
+        fitPhotoPath: photo ? '/fit.jpg' : null,
+        fitObservation: photo ? 'Long hem' : null,
+      );
+      await repository.upsertClothing(draft(true));
+      final item = await repository.getClothing('shirt');
+      expect(item?.fitPhotoPath, '/fit.jpg');
+      expect(item?.fitObservation, 'Long hem');
+      expect(
+        (await repository.listClothing(
+          const ClothingQuery(search: 'Loose'),
+        )).length,
+        1,
+      );
+      await repository.completeBackgroundRemoval('shirt', '/cutout.png');
+      await repository.updateClothingDetails(draft(false));
+      final edited = await repository.getClothing('shirt');
+      expect(edited?.fitPhotoPath, isNull);
+      expect(edited?.fitObservation, isNull);
+      expect(edited?.fit, 'loose cuffs');
+      expect(edited?.imagePathCutout, '/cutout.png');
+      expect(edited?.backgroundRemovalStatus, 'complete');
+    },
+  );
 }

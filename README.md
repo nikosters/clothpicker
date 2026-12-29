@@ -1,13 +1,14 @@
 # Clothpicker
 
 Clothpicker is an Android wardrobe app built with Flutter. It stores clothing
-photos and metadata on the device, classifies garments with Codex, and builds
+photos and metadata on the device, classifies garments with ChatGPT, and builds
 outfits from item IDs already in the local wardrobe.
 
 ## Features
 
-- Camera and gallery import, AI classification, optional on-device background removal,
-  and manual metadata editing
+- Photo grid with category shortcuts, camera and gallery import, AI
+  classification, optional background removal, and manual metadata editing
+- Optional fit photos, personal fit notes, and fit-aware outfit suggestions
 - Local search, filters, availability states, and wear history
 - Generated and saved outfits with feedback, renaming, duplication, and a
   dated planner
@@ -20,10 +21,20 @@ outfits from item IDs already in the local wardrobe.
 - Drift and SQLite for local clothing and outfit data
 - App-owned document storage for wardrobe photos
 - OpenAI OAuth tokens kept in platform secure storage
-- The Codex response endpoint with `gpt-5.6-luna`
+- The public OpenAI Responses API, using the signed-in account’s ChatGPT plan
 
-The Codex integration uses the ChatGPT Codex backend and its OAuth flow. It does
-not accept an OpenAI API key.
+## Sign in with ChatGPT
+
+Choose **Settings → Continue with ChatGPT**. Keep Clothpicker running, approve
+plan usage in the phone’s browser, then return to the app. If you skipped that
+permission, choose **Enable ChatGPT plan usage**. The previous Codex login
+requires a new sign-in. You can switch accounts or workspaces in Settings.
+
+This local app uses OpenAI’s [registration and sign-in flow](https://developers.openai.com/siwc/token-sharing-open-source/sign-in)
+with a per-installation host ID, a loopback callback, PKCE and signed ID token
+verification. There is no API key or server to configure. Sign-out clears the
+current session and retains the account registration for future sign-ins.
+You can [manage usage in ChatGPT](https://chatgpt.com/settings/usage).
 
 ## Run it
 
@@ -38,11 +49,44 @@ Open Settings in the app and sign in before classifying clothing or generating
 outfits. Browsing, editing, planning, packing, insights, and backups work with
 local data without signing in.
 
-Background removal uses Android ML Kit subject segmentation and does not need
-an OpenAI sign-in. It requires Android 7 or later and Google Play services.
-The first use downloads the model, so an internet connection is needed initially.
-Open an item and choose **Redo cutout** to replace older cutouts from the original
-photo. **Show original** lets you compare the result.
+## Fit and photos
+
+Tap **+** to add an item. Use **Add a fit photo** for a separate picture of
+yourself wearing it, then **Classify and analyze fit**. For a saved garment,
+open **Edit details and fit**, choose a photo, tap **Analyze fit**, then
+**Save**. You can also save fit notes or edit a saved item without AI.
+
+Classification and fit analysis send the item photo, any attached fit photo
+and AI notes to OpenAI. [ChatGPT plan usage excludes image generation](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+New cutouts use Android ML Kit subject segmentation on the device. It needs
+Google Play services and an internet connection for the first model download.
+Choose **Show original** to compare photos. **Redo cutout** asks before
+replacing a saved or imported cutout.
+Outfit suggestions use text, including fit notes and estimates, with personal
+notes taking priority. Estimates describe visible fit and cannot establish
+measurements or comfort.
+
+Fit photos stay out of the wardrobe grid. They are saved with the item on the
+device and included in encrypted backups. Removing or replacing the photo
+clears its estimate when you save. It leaves your original gallery file,
+manual notes and previously exported backups alone.
+
+Clothpicker uses the account’s [model catalog and streaming Responses API](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference).
+It prefers `gpt-6.3-astra` and falls back to the first listed model that
+accepts images when the preferred model is unavailable. Override the preference with
+`--dart-define=CLOTHPICKER_MODEL=<model-id>`. The selected model needs
+image input, tool calling and structured output support.
+
+## Import clothing
+
+In **Settings → Import clothing**, enter the backup passphrase and select a
+`.clothpicker` file. This adds new clothing and linked photos. For matching IDs,
+it fills in missing cutouts and leaves existing or in-progress cutouts alone.
+Local edits, saved outfits, history and settings are preserved.
+Importing clothing does not start background removal.
+
+**Restore encrypted backup** replaces the entire wardrobe, including outfits
+and settings. Export a backup first if you want to keep a copy.
 
 ## Checks
 

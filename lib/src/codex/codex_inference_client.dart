@@ -6,8 +6,10 @@ import 'package:dio/dio.dart';
 import '../auth/codex_auth_service.dart';
 import '../network/dio_factory.dart';
 
-const codexBackendBaseUrl = 'https://chatgpt.com/backend-api/codex';
-const codexDefaultModel = 'gpt-5.6-luna';
+const codexDefaultModel = String.fromEnvironment(
+  'CLOTHPICKER_MODEL',
+  defaultValue: 'gpt-6.3-astra',
+);
 const codexDefaultReasoningEffort = 'low';
 
 class CodexBackendException implements Exception {
@@ -31,8 +33,23 @@ class CodexBackendException implements Exception {
 
   @override
   String toString() {
+    if (message.contains('subscription_sharing_usage_limit_exceeded') ||
+        statusCode == 429) {
+      return 'ChatGPT usage limit reached. Review usage in Settings or try again later.';
+    }
+    if (message.contains('subscription_sharing_usage_unavailable')) {
+      return 'ChatGPT plan usage is temporarily unavailable.';
+    }
+    if (statusCode == 401 ||
+        message.contains('subscription_sharing_invalid_user')) {
+      return 'Sign in again with ChatGPT in Settings.';
+    }
+    if (statusCode == 403 ||
+        message.contains('subscription_sharing_user_not_eligible')) {
+      return 'This ChatGPT account or workspace does not allow this request. Check plan access in Settings.';
+    }
     final status = statusCode == null ? '' : 'HTTP $statusCode: ';
-    return 'Codex backend error: $status$message';
+    return 'OpenAI error: $status$message';
   }
 
   static Future<String> _responseBodyText(Object? body) async {
@@ -62,7 +79,7 @@ class CodexInferenceClient {
           dio ??
           createAppDio(
             BaseOptions(
-              baseUrl: codexBackendBaseUrl,
+              baseUrl: openAiResource,
               connectTimeout: const Duration(seconds: 30),
               receiveTimeout: const Duration(seconds: 60),
               responseType: ResponseType.json,
@@ -77,24 +94,65 @@ class CodexInferenceClient {
       'Authorization': 'Bearer ${tokens.accessToken}',
       'Content-Type': 'application/json',
       'Accept': 'text/event-stream',
-      'originator': 'codex_cli_rs',
-      'User-Agent': 'clothpicker/0.1.0 Android',
+      'User-Agent': 'Clothpicker/1.0 Android',
     };
-    final accountId = tokens.chatgptAccountId;
-    if (accountId != null && accountId.isNotEmpty) {
-      headers['ChatGPT-Account-ID'] = accountId;
-    }
     return headers;
+  }
+
+  (String, DateTime)? _catalogSession;
+  List<String>? _models;
+
+  Future<String> _selectModel(CodexAuthTokens tokens, String requested) async {
+    final session = (tokens.clientId, tokens.expiresAt);
+    if (_catalogSession != session || _models == null) {
+      final result = await _dio.get<Map<String, dynamic>>(
+        '$openAiResource/models',
+        options: Options(
+          headers: {'Authorization': 'Bearer ${tokens.accessToken}'},
+          followRedirects: false,
+        ),
+      );
+      final models = result.data?['models'];
+      final available = <String>[
+        if (models is List)
+          for (final model in models.whereType<Map>())
+            if (model['visibility'] == 'list' &&
+                model['slug'] is String &&
+                (model['input_modalities'] is! List ||
+                    (model['input_modalities'] as List).contains('image')))
+              model['slug'] as String,
+      ];
+      if (available.isEmpty) {
+        throw const CodexBackendException(
+          statusCode: null,
+          message: 'No compatible ChatGPT model is available for this account.',
+        );
+      }
+      _catalogSession = session;
+      _models = available;
+    }
+    return _models!.contains(requested) ? requested : _models!.first;
   }
 
   Future<Map<String, Object?>> createResponse(Map<String, Object?> body) async {
     final tokens = await _validTokens();
     try {
+      final model = await _selectModel(
+        tokens,
+        body['model'] as String? ?? codexDefaultModel,
+      );
+      if ((await _authService.readTokens())?.accessToken !=
+          tokens.accessToken) {
+        throw const ChatGptAuthException(
+          'ChatGPT account changed. Please try again.',
+        );
+      }
       final response = await _dio.post<ResponseBody>(
-        '/responses',
-        data: {...body, 'stream': true},
+        '$openAiResource/responses',
+        data: {...body, 'model': model, 'store': false, 'stream': true},
         options: Options(
           headers: buildHeaders(tokens),
+          followRedirects: false,
           responseType: ResponseType.stream,
         ),
       );
@@ -102,22 +160,33 @@ class CodexInferenceClient {
       if (stream == null) {
         throw CodexBackendException(
           statusCode: response.statusCode,
-          message: 'The Codex backend returned an empty response stream.',
+          message: 'OpenAI returned an empty response stream.',
         );
       }
       return await parseCodexEventStream(stream);
     } on DioException catch (error) {
-      throw await CodexBackendException.fromDio(error);
+      final failure = await CodexBackendException.fromDio(error);
+      if (failure.statusCode == 401) {
+        await _authService.invalidate(tokens);
+      }
+      throw failure;
     }
   }
 
   Future<CodexAuthTokens> _validTokens() async {
-    final tokens = await _authService.readTokens();
+    var tokens = await _authService.readTokens();
     if (tokens == null) {
-      throw StateError('Sign in before using Codex inference.');
+      throw const ChatGptAuthException(
+        'Continue with ChatGPT in Settings to use AI.',
+      );
     }
     if (tokens.shouldRefresh) {
-      return _authService.refreshTokens();
+      tokens = await _authService.refreshTokens();
+    }
+    if (!tokens.canUsePlan) {
+      throw const ChatGptAuthException(
+        'Enable ChatGPT plan usage in Settings to use AI.',
+      );
     }
     return tokens;
   }
@@ -260,7 +329,14 @@ class _CodexSseParser {
         final response = event['response'];
         throw CodexBackendException(
           statusCode: null,
-          message: response == null ? dataText : jsonEncode(response),
+          message: jsonEncode(
+            response is Map
+                ? response['error'] ??
+                      response['incomplete_details'] ??
+                      event['type']
+                : event['error'] ??
+                      {'code': event['code'], 'message': event['message']},
+          ),
         );
     }
   }

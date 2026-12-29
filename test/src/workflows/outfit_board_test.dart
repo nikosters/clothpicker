@@ -35,7 +35,7 @@ void main() {
     expect(paths, ['/tmp/original.png']);
   });
 
-  testWidgets('paper turntable pins a garment card', (tester) async {
+  testWidgets('outfit grid pins a garment card', (tester) async {
     String? toggledId;
     final item = _clothingItem();
 
@@ -44,7 +44,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 390,
-            child: PaperTurntableBoard(
+            child: OutfitGrid(
               items: [item],
               pinnedItemIds: const {},
               onTogglePin: (id) => toggledId = id,
@@ -55,7 +55,6 @@ void main() {
       ),
     );
 
-    expect(find.byType(PaperTurntableBoard), findsOneWidget);
     expect(find.byTooltip('Pin Black tee'), findsOneWidget);
     await tester.tap(find.byTooltip('Pin Black tee'));
     expect(toggledId, 'item-1');
@@ -65,7 +64,7 @@ void main() {
         home: Scaffold(
           body: SizedBox(
             width: 390,
-            child: PaperTurntableBoard(
+            child: OutfitGrid(
               items: [item],
               pinnedItemIds: const {'item-1'},
               onTogglePin: (_) {},

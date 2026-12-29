@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:clothpicker/src/auth/codex_auth_service.dart';
 import 'package:clothpicker/src/codex/codex_inference_client.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -29,6 +28,25 @@ void main() {
     });
   }
 
+  test('usage limits in a stream stop inference and explain recovery', () async {
+    await expectLater(
+      parseCodexEventStream(
+        Stream.value(
+          _bytes(
+            'data: {"type":"response.failed","response":{"error":{"code":"subscription_sharing_usage_limit_exceeded"}}}\n\n',
+          ),
+        ),
+      ),
+      throwsA(
+        isA<CodexBackendException>().having(
+          (e) => e.toString(),
+          'message',
+          contains('usage limit'),
+        ),
+      ),
+    );
+  });
+
   test('completed output takes precedence over partial output items', () async {
     final response = await parseCodexEventStream(
       Stream.value(
@@ -54,39 +72,7 @@ void main() {
     );
   });
 
-  test('builds Codex backend headers', () {
-    final headers = CodexInferenceClient.buildHeaders(
-      CodexAuthTokens(
-        accessToken: 'access',
-        refreshToken: 'refresh',
-        idToken: 'id',
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
-        chatgptAccountId: 'acct',
-      ),
-    );
-
-    expect(headers['Authorization'], 'Bearer access');
-    expect(headers['ChatGPT-Account-ID'], 'acct');
-    expect(headers['Accept'], 'text/event-stream');
-    expect(headers['originator'], 'codex_cli_rs');
-    expect(headers['User-Agent'], 'clothpicker/0.1.0 Android');
-  });
-
-  test('omits Codex account header when account id is absent', () {
-    final headers = CodexInferenceClient.buildHeaders(
-      CodexAuthTokens(
-        accessToken: 'access',
-        refreshToken: 'refresh',
-        idToken: 'id',
-        expiresAt: DateTime.now().add(const Duration(hours: 1)),
-      ),
-    );
-
-    expect(headers['Authorization'], 'Bearer access');
-    expect(headers.containsKey('ChatGPT-Account-ID'), isFalse);
-  });
-
-  test('Codex backend exception includes response body', () async {
+  test('OpenAI API exception includes response body', () async {
     final exception = await CodexBackendException.fromDio(
       DioException.badResponse(
         statusCode: 400,
@@ -105,7 +91,7 @@ void main() {
     expect(exception.toString(), contains('Bad image payload'));
   });
 
-  test('Codex backend exception reads streamed response body', () async {
+  test('OpenAI API exception reads streamed response body', () async {
     final exception = await CodexBackendException.fromDio(
       DioException.badResponse(
         statusCode: 400,

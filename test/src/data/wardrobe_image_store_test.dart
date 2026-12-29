@@ -59,4 +59,44 @@ void main() {
     expect(thumbnail?.width, 480);
     expect(thumbnail?.height, 240);
   });
+
+  test(
+    'fit photo replacement commits before cleanup and rolls back on failure',
+    () async {
+      final source = File('${temporaryDirectory.path}/wearing.jpg');
+      await source.writeAsBytes([1]);
+      final old = await store.importImage(source, 'old');
+      await source.writeAsBytes([2]);
+      await expectLater(
+        store.saveWithFitPhoto(
+          previous: old,
+          selected: source.path,
+          save: (path) async {
+            expect(await File(path!).readAsBytes(), [2]);
+            throw StateError('failed write');
+          },
+        ),
+        throwsStateError,
+      );
+      expect((await store.listOwnedFiles()).single.path, old);
+      expect(await File(old).readAsBytes(), [1]);
+      String? replacement;
+      await store.saveWithFitPhoto(
+        previous: old,
+        selected: source.path,
+        save: (path) async {
+          expect(await File(old).exists(), isTrue);
+          replacement = path;
+        },
+      );
+      expect((await store.listOwnedFiles()).single.path, replacement);
+      await store.saveWithFitPhoto(
+        previous: replacement,
+        selected: null,
+        save: (path) async => expect(path, isNull),
+      );
+      expect(await store.listOwnedFiles(), isEmpty);
+      expect(await source.exists(), isTrue);
+    },
+  );
 }

@@ -8,7 +8,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'test_sqlite.dart';
+
 void main() {
+  configureSqliteForTests();
   for (final brightness in Brightness.values) {
     testWidgets('wardrobe selection and layout in ${brightness.name} mode', (
       tester,
@@ -62,30 +65,25 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('01 / 02'), findsOneWidget);
-      final selectedCategory = tester.widget<Container>(
-        find
-            .ancestor(of: find.text('All'), matching: find.byType(Container))
-            .first,
+      expect(find.byType(Hero), findsNWidgets(2));
+      expect(find.bySemanticsLabel('Black trousers'), findsOneWidget);
+      final context = tester.element(find.text('All'));
+      final background = Theme.of(context).colorScheme.surface;
+      final foreground = DefaultTextStyle.of(context).style.color!;
+      final light = brightness == Brightness.light;
+      expect(
+        ((light ? background : foreground).computeLuminance() + .05) /
+            ((light ? foreground : background).computeLuminance() + .05),
+        greaterThanOrEqualTo(4.5),
       );
-      final background = (selectedCategory.decoration! as BoxDecoration).color!;
-      expect(background.computeLuminance(), lessThan(.2));
-      final foreground = tester.widget<Text>(find.text('All')).style!.color!;
-      final contrast =
-          (foreground.computeLuminance() + .05) /
-          (background.computeLuminance() + .05);
-      expect(contrast, greaterThanOrEqualTo(4.5));
-      await tester.tap(find.byTooltip('Next item').first);
-      await tester.pumpAndSettle();
-      expect(find.text('02 / 02'), findsOneWidget);
-      expect(find.text('Black trousers'), findsOneWidget);
       await tester.tap(find.text('Tops'));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('01 / 01'), findsOneWidget);
-      expect(find.text('White crew-neck T-shirt'), findsOneWidget);
+      expect(find.byType(Hero), findsOneWidget);
+      expect(find.bySemanticsLabel('White crew-neck T-shirt'), findsOneWidget);
+      expect(find.bySemanticsLabel('Black trousers'), findsNothing);
       expect(tester.takeException(), isNull);
       tester.view.physicalSize = const Size(320, 640);
       await tester.pumpAndSettle();

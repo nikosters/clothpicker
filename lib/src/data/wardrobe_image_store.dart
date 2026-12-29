@@ -3,6 +3,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:image/image.dart' as image;
 
@@ -29,6 +30,25 @@ class WardrobeImageStore {
     final destination = File(p.join(directory.path, '$id$extension'));
     await source.copy(destination.path);
     return destination.path;
+  }
+
+  // Never overwrite a saved fit photo until the new database row commits.
+  Future<void> saveWithFitPhoto({
+    required String? previous,
+    required String? selected,
+    required Future<void> Function(String? ownedPath) save,
+  }) async {
+    if (previous == selected) return save(previous);
+    final next = selected == null
+        ? null
+        : await importImage(File(selected), 'fit-${const Uuid().v4()}');
+    try {
+      await save(next);
+    } catch (_) {
+      await deleteImage(next);
+      rethrow;
+    }
+    await deleteImage(previous);
   }
 
   Future<String> writeImage({
