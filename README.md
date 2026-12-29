@@ -95,3 +95,21 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
+
+## Android releases
+
+Download the signed APK from [GitHub Releases](https://github.com/nikosters/clothpicker/releases/latest).
+Android requires the same signing certificate for updates. If you have a
+debug build, export an encrypted backup and keep the passphrase somewhere
+safe before changing to the release build. Uninstalling clears local data.
+
+To build an update, use the original PKCS12 keystore with alias `clothpicker`.
+Gradle reads `clothpicker.p12` and a single-line `password` file from
+`~/.android/clothpicker-release/` or the directory set in
+`CLOTHPICKER_SIGNING_DIR`. Keep both files outside the checkout, restrict
+access to the build user, and back them up securely.
+
+Increment the version and build number in `pubspec.yaml`, then run the checks
+above and `flutter build apk --release`. Verify the certificate with
+`apksigner verify --print-certs build/app/outputs/flutter-apk/app-release.apk`
+before attaching the APK to the matching GitHub release.

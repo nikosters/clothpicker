@@ -7,6 +7,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Keep the signing material outside the checkout, including on build hosts.
+val signingDirectory = providers.environmentVariable("CLOTHPICKER_SIGNING_DIR")
+    .map { file(it) }
+    .getOrElse(file("${System.getProperty("user.home")}/.android/clothpicker-release"))
+
 android {
     namespace = "com.example.clothpicker"
     compileSdk = flutter.compileSdkVersion
@@ -32,10 +37,22 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = signingDirectory.resolve("clothpicker.p12")
+            storeType = "PKCS12"
+            keyAlias = "clothpicker"
+            val password = signingDirectory.resolve("password")
+            if (password.isFile) {
+                storePassword = password.readText().trim()
+                keyPassword = storePassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // Configure a private release signing key before distribution.
-            // Never distribute an APK signed with the debug identity.
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
